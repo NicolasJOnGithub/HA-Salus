@@ -1,0 +1,34 @@
+write_control_box_property:
+  name: Write control box property
+  description: >-
+    Experimental. Write one property of an Altech ALTHRCU800 control box, to
+    find which field switches the heat pump on and off. Wrong values may change
+    the behaviour of your heat pump: change one value at a time.
+  fields:
+    device_id:
+      name: Control box UniID
+      description: The UniID of the control box, e.g. 001e5e0902c5be47.
+      required: true
+      example: "001e5e0902c5be47"
+      selector:
+        text:
+    section:
+      name: Section
+      required: true
+      selector:
+        select:
+          options:
+            - sCtrBox
+            - sIntCtr
+            - sComm
+    property:
+      name: Property
+      description: Payload field name, e.g. MasterMode.
+      required: true
+      selector:
+        text:
+    value:
+      name: Value
+      required: true
+      selector:
+        text:
