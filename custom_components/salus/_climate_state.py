@@ -22,6 +22,7 @@ from salus_it600.device_models import (
     SQ610_MODE_COOL,
     SQ610_MODE_EMERGENCY_HEAT,
     SQ610_MODE_HEAT,
+    is_alth_thermostat_model,
     is_fan_coil_model,
     is_sq610_model,
 )
@@ -275,6 +276,14 @@ def _build_hvac_modes(
     """Return the HVAC modes to expose for a thermostat."""
     if device is None:
         return []
+    if is_alth_thermostat_model(getattr(device, "model", None)):
+        return [
+            HVACMode.OFF,
+            HVACMode.HEAT,
+            HVACMode.COOL,
+            HVACMode.FAN_ONLY,
+            HVACMode.DRY,
+        ]
     if capabilities.uses_independent_preset_control:
         modes = [HVACMode.OFF, HVACMode.HEAT]
         if capabilities.supports_cooling:
@@ -322,6 +331,8 @@ def _effective_hvac_mode(
             or device.hvac_action == "off"
         ):
             return HVACMode.OFF
+        if device.hvac_mode in (HVACMode.FAN_ONLY, HVACMode.DRY):
+            return HVACMode(device.hvac_mode)
         if device.hvac_mode == HVACMode.COOL:
             return HVACMode.COOL
         if device.hvac_mode == HVACMode.HEAT:
