@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -56,6 +57,17 @@ async def async_setup_entry(
         SalusSwitch,
         lambda data: data.switch_devices,
     )
+    # The client reports schedule_enabled only on the Altech master thermostat.
+    async_setup_salus_platform_entities(
+        config_entry,
+        async_add_entities,
+        SalusModeScheduleSwitch,
+        lambda data: {
+            device_id: device
+            for device_id, device in data.climate_devices.items()
+            if getattr(device, "schedule_enabled", None) is not None
+        },
+    )
 
 
 class SalusSwitch(SalusEntity, SwitchEntity):
@@ -94,5 +106,39 @@ class SalusSwitch(SalusEntity, SwitchEntity):
         await self._async_run_pending_gateway_command(
             "turn off switch",
             lambda: self.coordinator.gateway.turn_off_switch_device(self._device_id),
+            {"is_on": False},
+        )
+
+
+class SalusModeScheduleSwitch(SalusEntity, SwitchEntity):
+    """Mode schedule (programmation) of an Altech master thermostat."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "mode_schedule"
+    _data_collection = "climate_devices"
+
+    def __init__(self, coordinator: Any, device_id: str) -> None:
+        """Initialize the mode schedule switch."""
+        super().__init__(coordinator, device_id)
+        self._attr_unique_id = f"{device_id}_mode_schedule"
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether the mode schedule is enabled."""
+        return self._pending_or_reported("is_on", self._device_attr("schedule_enabled"))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable the mode schedule."""
+        await self._async_run_pending_gateway_command(
+            "enable mode schedule",
+            lambda: self.coordinator.gateway.set_climate_schedule_enabled(self._device_id, True),
+            {"is_on": True},
+        )
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable the mode schedule."""
+        await self._async_run_pending_gateway_command(
+            "disable mode schedule",
+            lambda: self.coordinator.gateway.set_climate_schedule_enabled(self._device_id, False),
             {"is_on": False},
         )

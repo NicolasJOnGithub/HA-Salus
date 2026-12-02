@@ -5,14 +5,20 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from salus_it600.exceptions import IT600ConnectionError
 
 import custom_components.salus.entity as salus_entity
 from custom_components.salus.const import DOMAIN
 from custom_components.salus.coordinator import SalusData
-from custom_components.salus.switch import SalusSwitch
-from tests.conftest import FakeCoordinator, make_cover_device, make_switch_device
+from custom_components.salus.switch import SalusModeScheduleSwitch, SalusSwitch
+from tests.conftest import (
+    FakeCoordinator,
+    make_climate_device,
+    make_cover_device,
+    make_switch_device,
+)
 
 
 def _coordinator_with_switches(*devices, cover_devices=()):
@@ -214,3 +220,47 @@ class TestSalusSwitchCommands:
         assert not isinstance(exc_info.value, ServiceValidationError)
         assert entity.is_on is False
         assert coord.refresh_requests == 0
+
+
+def _master_thermostat(schedule_enabled: bool | None):
+    device = make_climate_device(unique_id="master_001", model="ALTHRSQ800WRF")
+    device.schedule_enabled = schedule_enabled
+    return device
+
+
+def _coordinator_with_climate(device):
+    data = SalusData(
+        climate_devices={device.unique_id: device},
+        binary_sensor_devices={},
+        switch_devices={},
+        cover_devices={},
+        sensor_devices={},
+    )
+    return FakeCoordinator(data=data)
+
+
+class TestSalusModeScheduleSwitch:
+    """Test the mode schedule switch of the Altech master thermostat."""
+
+    def test_entity_attributes(self):
+        coord = _coordinator_with_climate(_master_thermostat(True))
+        entity = SalusModeScheduleSwitch(coord, "master_001")
+        assert entity.unique_id == "master_001_mode_schedule"
+        assert entity.translation_key == "mode_schedule"
+        assert entity.entity_category == EntityCategory.CONFIG
+        assert (DOMAIN, "master_001") in entity.device_info["identifiers"]
+
+    @pytest.mark.parametrize("enabled", [True, False])
+    def test_is_on_reflects_the_thermostat(self, enabled):
+        coord = _coordinator_with_climate(_master_thermostat(enabled))
+        entity = SalusModeScheduleSwitch(coord, "master_001")
+        assert entity.is_on is enabled
+
+    @pytest.mark.parametrize(("method", "enabled"), [("async_turn_on", True), ("async_turn_off", False)])
+    async def test_turn_on_and_off(self, method, enabled):
+        coord = _coordinator_with_climate(_master_thermostat(not enabled))
+        entity = SalusModeScheduleSwitch(coord, "master_001")
+        await getattr(entity, method)()
+        assert ("set_climate_schedule_enabled", "master_001", enabled) in coord.gateway.calls
+        assert entity.is_on is enabled
+        assert coord.refresh_requests == 1

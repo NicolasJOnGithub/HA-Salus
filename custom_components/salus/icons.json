@@ -15,6 +15,11 @@
         }
       }
     },
+    "switch": {
+      "mode_schedule": {
+        "default": "mdi:calendar-clock"
+      }
+    },
     "select": {
       "trv_mode": {
         "default": "mdi:radiator",
