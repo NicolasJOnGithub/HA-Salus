@@ -16,7 +16,7 @@
   ],
   "quality_scale": "silver",
   "requirements": [
-    "salus-it600-client @ git+https://github.com/NicolasJOnGithub/salus-it600-client@master"
+    "salus-it600-client@git+https://github.com/NicolasJOnGithub/salus-it600-client@master"
   ],
   "version": "0.9.18"
 }
