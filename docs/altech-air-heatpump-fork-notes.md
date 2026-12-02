@@ -107,5 +107,10 @@ at the root of the client repo) differ in one value only: `sTimeH.ModeScheduleEn
 - **Mode changes vs the schedule.** `c47785d` noted that the Altech app refuses mode changes while the schedule is
   active. Since `e4b480d`, HA writes the mode without touching the hold type. If a mode set from HA gets reverted, the
   mode schedule on the master is the likely cause.
+- **Zones follow the master.** When the Altech app turns the master on, it sets both `sTherS.SystemMode` and
+  `sComm.ManualSysMode` on the master, and the other zones switch to the same mode. Writing only `SetSystemMode`
+  changed the master alone. Since client `b05142b`, a mode change on the master (`hvac_master`, from
+  `sComm.HVACMaster == 1`) also writes `sComm.SetManualSysMode`. The write key is assumed from the `Set` prefix
+  convention. `dump_altech.py` (client folder, read-only) saves every Altech thermostat and control box to check it.
 - **Tests.** Client: `tests/test_althrsq800.py` passes. 22 floor-heating tests fail with or without the fork changes.
   Integration: all pass except `test_release_licensing.py`, which also fails without the fork changes.
