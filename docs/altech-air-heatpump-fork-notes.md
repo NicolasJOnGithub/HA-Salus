@@ -97,6 +97,15 @@ at the root of the client repo) differ in one value only: `sTimeH.ModeScheduleEn
 
 ## Other things to know
 
+- **Humidity and battery.** Each ALTHRSQ800 reports `sHumiS.MeasuredValue_x100` (humidity × 100) and
+  `sPowerS.BatteryRemaining` (%). Only the `deviceid` detail carries them, not the `readall` summary.
+- **Battery alarm.** "Battery problem" binary sensor per thermostat, on when `sPowerS.ErrorPowerSLowBattery` or
+  `ErrorBatteryAlarmState_d` is non-zero.
+- **Optimum start.** "Optimum start" switch per thermostat, from `sComm.OptimizeStart`, written as
+  `SetOptimizeStart` (assumed from the `Set` prefix convention, as for the mode schedule).
+- **Control box values not decoded yet.** `sIntCtr.RunningStatus` keeps bit 4 on; bits 0-1 are a slow-changing
+  state (0-3); the byte from bit 8 moves smoothly between 4 and 16, like a measured value, but does not follow the time
+  of day. `sCtrBox.HeatPumpRunningTime` is not a counter: it went `15030100` → `15020101` → `15010101` over two days.
 - **No static pressure.** A full dump of the control box (every block, every endpoint) has no pressure field.
   It is an installer setting of the indoor unit, which the box does not relay: `sIntCtr` is the box's Modbus link to
   the heat pump and only carries status (`RunningStatus`, raw, likely a bit field) and errors.

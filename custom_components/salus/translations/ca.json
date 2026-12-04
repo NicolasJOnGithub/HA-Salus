@@ -109,6 +109,9 @@
         "switch": {
             "mode_schedule": {
                 "name": "Programació del mode"
+            },
+            "optimum_start": {
+                "name": "Arrencada òptima"
             }
         },
         "select": {

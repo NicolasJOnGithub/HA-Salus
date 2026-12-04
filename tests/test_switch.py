@@ -12,7 +12,11 @@ from salus_it600.exceptions import IT600ConnectionError
 import custom_components.salus.entity as salus_entity
 from custom_components.salus.const import DOMAIN
 from custom_components.salus.coordinator import SalusData
-from custom_components.salus.switch import SalusModeScheduleSwitch, SalusSwitch
+from custom_components.salus.switch import (
+    SalusModeScheduleSwitch,
+    SalusOptimumStartSwitch,
+    SalusSwitch,
+)
 from tests.conftest import (
     FakeCoordinator,
     make_climate_device,
@@ -262,5 +266,37 @@ class TestSalusModeScheduleSwitch:
         entity = SalusModeScheduleSwitch(coord, "master_001")
         await getattr(entity, method)()
         assert ("set_climate_schedule_enabled", "master_001", enabled) in coord.gateway.calls
+        assert entity.is_on is enabled
+        assert coord.refresh_requests == 1
+
+
+def _thermostat_with_optimum_start(enabled: bool | None):
+    device = make_climate_device(unique_id="zone_001", model="ALTHRSQ800WRF")
+    device.optimum_start = enabled
+    return device
+
+
+class TestSalusOptimumStartSwitch:
+    """Test the optimum start switch of the Altech thermostats."""
+
+    def test_entity_attributes(self):
+        coord = _coordinator_with_climate(_thermostat_with_optimum_start(True))
+        entity = SalusOptimumStartSwitch(coord, "zone_001")
+        assert entity.unique_id == "zone_001_optimum_start"
+        assert entity.translation_key == "optimum_start"
+        assert entity.entity_category == EntityCategory.CONFIG
+        assert (DOMAIN, "zone_001") in entity.device_info["identifiers"]
+
+    @pytest.mark.parametrize("enabled", [True, False])
+    def test_is_on_reflects_the_thermostat(self, enabled):
+        coord = _coordinator_with_climate(_thermostat_with_optimum_start(enabled))
+        assert SalusOptimumStartSwitch(coord, "zone_001").is_on is enabled
+
+    @pytest.mark.parametrize(("method", "enabled"), [("async_turn_on", True), ("async_turn_off", False)])
+    async def test_turn_on_and_off(self, method, enabled):
+        coord = _coordinator_with_climate(_thermostat_with_optimum_start(not enabled))
+        entity = SalusOptimumStartSwitch(coord, "zone_001")
+        await getattr(entity, method)()
+        assert ("set_climate_optimum_start", "zone_001", enabled) in coord.gateway.calls
         assert entity.is_on is enabled
         assert coord.refresh_requests == 1

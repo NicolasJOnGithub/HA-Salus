@@ -18,6 +18,9 @@
     "switch": {
       "mode_schedule": {
         "default": "mdi:calendar-clock"
+      },
+      "optimum_start": {
+        "default": "mdi:clock-start"
       }
     },
     "select": {

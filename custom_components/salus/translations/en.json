@@ -109,6 +109,9 @@
         "switch": {
             "mode_schedule": {
                 "name": "Mode schedule"
+            },
+            "optimum_start": {
+                "name": "Optimum start"
             }
         },
         "select": {

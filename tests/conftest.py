@@ -61,6 +61,9 @@ class FakeGateway:
     async def set_climate_schedule_enabled(self, device_id: str, enabled: bool) -> None:
         self._record("set_climate_schedule_enabled", device_id, enabled)
 
+    async def set_climate_optimum_start(self, device_id: str, enabled: bool) -> None:
+        self._record("set_climate_optimum_start", device_id, enabled)
+
     async def set_mini_trv_mode(self, device_id: str, mode: int) -> None:
         self._record("set_mini_trv_mode", device_id, mode)
 
