@@ -1,7 +1,7 @@
 # Altech Air / Air heat pump support: fork notes
 
 What this fork adds on top of upstream, to control an Altech air-to-air heat pump (ALTHRCU800 control box +
-ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-12-05.
+ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-12-04.
 
 | Repo | Fork point (upstream) | Fork commits |
 |---|---|---|
