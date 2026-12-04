@@ -32,7 +32,7 @@ The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.17. The cli
 | `56f9bf5` Add ControlBox support like ALTHRCU800 | New `parsers/control_box.py`: detects the box (`is_control_box_summary`) and exposes read-only sensors. The gateway refreshes it, keeps its `data` envelope in `_control_boxes`, and gets an experimental `write_control_box_property(device_id, section, prop, value)` limited to `sCtrBox` / `sIntCtr` / `sComm`. |
 | `5ad4159` rename | Sensor naming in the control box parser. |
 | `e5f2ace` send command to thermometer | `ALTHRSQ800` is treated as a fan coil (`is_fan_coil_model`), so it is both parsed and written as an FC600. Adds `is_alth_thermostat_model`. |
-| `481aa2d` more sensors for controlbox | Zone (damper) endpoints: `is_control_box_zone_summary`, `parse_control_box_zone_sensor_devices` (output %, damper max angle in °: `DamMaxP` is 0-90°, not a percentage), named after the bound thermostat decoded from `BindingList1`. Master thermostat name, RSSI. |
+| `481aa2d` more sensors for controlbox | Zone (damper) endpoints: `is_control_box_zone_summary`, `parse_control_box_zone_sensor_devices` (output %, damper min and max angles in °: `DamMinP` / `DamMaxP` are 0-90°, not percentages), named after the bound thermostat decoded from `BindingList1`. Master thermostat name, RSSI. |
 | `c47785d` fix: wrong default mode | `SystemMode 0` is read as **off** for Altech (FC600 would read it as heat), and `off` is offered. Mode writes go through a new `_set_alth_system_mode` (heat/cool/auto). The `Off` preset writes `SetSystemMode 0` instead of HoldType standby, like the Altech app. In this version, `_set_alth_system_mode` first switched `HoldType` to permanent hold when the thermostat followed its schedule ("the Altech app refuses mode changes while the schedule is active"). |
 | `e4b480d` update gateway to try getting around programmation mode | Adds `FAN_ONLY = 7` / `DRY = 8` and the HVAC modes `fan_only` / `dry`. `_set_alth_system_mode` now writes **only** `sTherS.SetSystemMode`: the forced switch to permanent hold is gone, so the hold type is left alone. Adds `tests/test_althrsq800.py` (off parsing, mode list, mode writes that leave HoldType alone, `Off` preset). **Kept**; only the next commit was reverted. |
 | `9b43c40` try: climate schedule switch | Reverted by `69c6e3f`. See below. |
@@ -97,6 +97,9 @@ at the root of the client repo) differ in one value only: `sTimeH.ModeScheduleEn
 
 ## Other things to know
 
+- **No static pressure.** A full dump of the control box (every block, every endpoint) has no pressure field.
+  It is an installer setting of the indoor unit, which the box does not relay: `sIntCtr` is the box's Modbus link to
+  the heat pump and only carries status (`RunningStatus`, raw, likely a bit field) and errors.
 - **Control box on/off is still unknown.** The field that switches the heat pump on and off has not been identified
   yet. `write_control_box_property` is there to experiment with it. Change one value at a time, and check the result
   in the Altech app.
