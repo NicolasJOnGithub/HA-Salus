@@ -1,7 +1,7 @@
 # Altech Air / Air heat pump support: fork notes
 
 What this fork adds on top of upstream, to control an Altech air-to-air heat pump (ALTHRCU800 control box +
-ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-12-02.
+ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-12-05.
 
 | Repo | Fork point (upstream) | Fork commits |
 |---|---|---|
@@ -10,7 +10,7 @@ ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-
 
 The integration installs the client straight from the fork:
 `salus-it600-client @ git+https://github.com/NicolasJOnGithub/salus-it600-client@master` (`manifest.json`).
-The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.17. The client still reports version `0.8.0`.
+The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.23. The client still reports version `0.8.0`.
 
 ## The hardware, as the gateway sees it
 
@@ -76,7 +76,7 @@ The reverted commits added `ClimateDevice.schedule_enabled` (read from `sTimeH.M
    the other climate writes use to build the `data` envelope.
 
 The field itself was right. Two captures of the master thermostat (`active.json` / `inactif.json`, pushed temporarily
-at the root of the client repo) differ in one value only: `sTimeH.ModeScheduleEnable` (`1` active, `0` inactive).
+at the root of the client repo, since removed) differ in one value only: `sTimeH.ModeScheduleEnable` (`1` active, `0` inactive).
 `sTimeH.ModeScheduleStatus` stayed `1` in both. The block also carries the schedules themselves (`Schedule1..7`,
 `DailyModeSchedule1..7`, `MonthlyModeSchedule`, `ScheduleType`), not decoded.
 
@@ -123,6 +123,6 @@ at the root of the client repo) differ in one value only: `sTimeH.ModeScheduleEn
   `sComm.ManualSysMode` on the master, and the other zones switch to the same mode. Writing only `SetSystemMode`
   changed the master alone. Since client `b05142b`, a mode change on the master (`hvac_master`, from
   `sComm.HVACMaster == 1`) also writes `sComm.SetManualSysMode`. The write key is assumed from the `Set` prefix
-  convention. `dump_altech.py` (client folder, read-only) saves every Altech thermostat and control box to check it.
+  convention. `scripts/dump_altech.py` (client repo, read-only) saves every block of every Altech thermostat and control box endpoint; run it before and after a change in the Altech app to find the field it writes.
 - **Tests.** Client: `tests/test_althrsq800.py` passes. 22 floor-heating tests fail with or without the fork changes.
   Integration: all pass except `test_release_licensing.py`, which also fails without the fork changes.

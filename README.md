@@ -1,12 +1,13 @@
-# Salus iT600 for Home Assistant
+# Salus iT600 (NJU) for Home Assistant
 
-[![CI](https://github.com/Jordi-14/homeassistant_salus/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Jordi-14/homeassistant_salus/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Jordi-14/homeassistant_salus?display_name=tag)](https://github.com/Jordi-14/homeassistant_salus/releases)
-[![Marketplace Catalog](https://img.shields.io/badge/Marketplace-Catalog-41BDF5.svg)](https://github.com/hacs/default/pull/9741)
+[![CI](https://github.com/NicolasJOnGithub/HA-Salus/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/NicolasJOnGithub/HA-Salus/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/NicolasJOnGithub/HA-Salus?display_name=tag)](https://github.com/NicolasJOnGithub/HA-Salus/releases)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-41BDF5?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
-[![License](https://img.shields.io/github/license/Jordi-14/homeassistant_salus)](#license)
+[![License](https://img.shields.io/github/license/NicolasJOnGithub/HA-Salus)](#license)
 
 A custom [Home Assistant](https://www.home-assistant.io/) integration that lets you control and monitor your [Salus iT600](https://salus-controls.com/) smart home devices **locally** through the UGE600 or UG800 gateway — thermostats, smart plugs, roller shutters, sensors, and more, all without cloud dependency.
+
+This fork, maintained by [@NicolasJOnGithub](https://github.com/NicolasJOnGithub), adds support for the **Altech air-to-air heat pump** zoning system (ALTHRCU800 control box and ALTHRSQ800WRF zone thermostats) on top of [`Jordi-14/homeassistant_salus`](https://github.com/Jordi-14/homeassistant_salus). It uses the matching [`salus-it600-client` fork](https://github.com/NicolasJOnGithub/salus-it600-client). Implementation notes: [docs/altech-air-heatpump-fork-notes.md](docs/altech-air-heatpump-fork-notes.md).
 
 ## Features
 
@@ -32,6 +33,10 @@ cooling, schedules, and hold states:
   not HVAC `Auto`. Presets are `Follow Schedule`, `Permanent Hold`, and `Eco`
   when the device reports Eco support; `Schedule Override` is shown only while
   active. Fan modes are `auto`, `high`, `medium`, `low`, and `off`.
+- **Altech ALTHRSQ800WRF zone thermostats** — handled like FC600, with the
+  Altech modes: `Off`, `Heat`, `Cool`, `Fan only`, and `Dry`. Presets are
+  `Follow Schedule`, `Permanent Hold`, `Eco`, and `Off`. Changing the mode of
+  the master thermostat makes the other zones follow, as in the Altech app.
 
 ### Sensors
 
@@ -45,6 +50,8 @@ cooling, schedules, and hold states:
 | **Signal strength** | Last reported RSSI for supported thermostats, TRVs, and wiring centres (dBm, diagnostic) |
 | **Link quality** | Last reported LQI for supported thermostats, TRVs, and wiring centres (0-255, diagnostic) |
 | **Temperature calibration** | SQ610 temperature offset from the thermostat's Advanced Settings (°C, diagnostic, read-only) |
+| **Altech control box** | ALTHRCU800 master mode, master fan, running status, error status, heat pump running time, master thermostat, signal strength (raw gateway values) |
+| **Altech zone dampers** | Per zone: damper output (%), damper min and max opening angles (°, diagnostic) |
 
 > [!NOTE]
 > The TRV10RFM (`it600MINITRV`) temperature is a cached reading: the integration keeps the last value the TRV reported until it sends a new one. The TRV reports irregularly, and gaps of 4 to 8 hours have been seen on real hardware, so the regular Home Assistant poll does not guarantee a fresh TRV temperature. Sending a command to the TRV (for example changing its mode) usually triggers a new report. See [supported devices](docs/supported-devices.md) for details.
@@ -72,6 +79,13 @@ One cover entity per RS600 roller shutter or blind. Supports **open**, **close**
 
 One switch entity per smart plug or relay (SP600, SPE600, SR600, and RS600 relay endpoints). Supports **on/off** control. Double-switch devices are exposed as separate entities.
 
+Altech thermostats also get configuration switches:
+
+| Switch | Description |
+|---|---|
+| **Mode schedule** | Master thermostat only: turns the Altech mode schedule (programmation) on or off |
+| **Optimum start** | Every zone thermostat: starts early so the room reaches the setpoint when the schedule starts |
+
 ### Locks
 
 One lock entity per thermostat that supports child lock. Allows **locking/unlocking** the thermostat keypad.
@@ -82,36 +96,31 @@ One lock entity per thermostat that supports child lock. Allows **locking/unlock
 |---|---|
 | **Mode** | it600MINITRV mode: **Auto** (follow the paired thermostat), **Manual on (open)**, or **Manual off (closed)**. Shows as unknown while the TRV reports a mode it entered on its own |
 
+### Services
+
+| Service | Description |
+|---|---|
+| `salus.write_control_box_property` | Experimental: writes one raw property of an Altech ALTHRCU800 control box (`sCtrBox`, `sIntCtr`, or `sComm`) |
+
 ## Installation
 
 Minimum supported Home Assistant version: `2024.11.0`.
 
-### Marketplace / HACS (recommended)
+### HACS custom repository (recommended)
 
-Home Assistant 2026.11 and later include the **Marketplace** under **Settings > Marketplace**. It replaces HACS and carries over existing installations automatically. On older supported Home Assistant versions, continue using HACS. See the [Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/).
+This fork is not in the Marketplace / HACS catalog (the catalog entry
+**Salus iT600** is the upstream `Jordi-14/homeassistant_salus`, without Altech
+support). Add it as a custom repository:
 
-Salus iT600 is included in the Marketplace catalog. Choose the path that
-matches your installation:
-
-| Your starting point | What to do |
-|---|---|
-| New installation | Follow the steps below. No custom repository is needed. |
-| Installed from the old `epoplavskis/homeassistant_salus` HACS listing | Follow [migration from the old HACS default](docs/migration-from-older-forks.md#from-the-old-hacs-default-epoplavskis). |
-| Installed `Jordi-14/homeassistant_salus` as a custom repository | Follow [existing custom repository installations](docs/migration-from-older-forks.md#from-this-repository-added-as-a-hacs-custom-repository). No reinstall is needed. |
-
-#### New installation
-
-1. On HA 2026.11+, open **Settings > Marketplace** and search for **Salus iT600**.
-   On older HA versions, open HACS instead. Clear any downloaded-only filter
-   if it is active.
-2. Open the result and confirm its repository is
-   `Jordi-14/homeassistant_salus`.
-3. Select **Install** to install the latest stable release (**Download** in older HACS).
+1. Open HACS (or **Settings > Marketplace** on HA 2026.11+), then the
+   three-dot menu → **Custom repositories**.
+2. Add `https://github.com/NicolasJOnGithub/HA-Salus` with the type **Integration**.
+3. Search for **Salus iT600 (NJU)** and select **Download**.
 4. Restart Home Assistant.
 5. Follow [Configuration](#configuration) to add your gateway.
 
-If the listing does not appear, allow the Marketplace or HACS to refresh its catalog and try again.
-You do not need to add a custom repository.
+If the upstream integration is already installed, remove it from HACS first:
+both use the `salus` domain, so your config entries are kept.
 
 ### Manual
 
@@ -144,10 +153,11 @@ For detailed support status, entity coverage, and known limitations, see
 
 | Category | Devices |
 |---|---|
-| **Climate** | HTRP-RF(50), TS600, VS10WRF/VS10BRF, VS20WRF/VS20BRF, SQ610, SQ610RF, FC600, TRV3RF |
+| **Climate** | HTRP-RF(50), TS600, VS10WRF/VS10BRF, VS20WRF/VS20BRF, SQ610, SQ610RF, FC600, TRV3RF, Altech ALTHRSQ800WRF |
+| **Heat pump zoning** | Altech ALTHRCU800 control box (sensors, zone dampers) |
 | **Binary sensors** | SW600, WLS600, OS600, SD600, RX10RF, SmokeSensor-EM, TRV10RFM (reported as it600MINITRV) |
 | **Temperature sensors** | PS600, TRV10RFM (cached reading, see [Sensors](#sensors)) |
-| **Switches** | SP600, SPE600, SR600, RS600 relay endpoints |
+| **Switches** | SP600, SPE600, SR600, RS600 relay endpoints, Altech ALTHRSQ800WRF (mode schedule, optimum start) |
 | **Covers** | RS600 |
 | **Locks** | Any thermostat with child-lock support |
 | **Selects** | TRV10RFM / it600MINITRV (mode) |
@@ -181,6 +191,17 @@ The SQ610 Quantum thermostat has additional handling:
 - Floor temperature from external probe (`OUTSensorProbe`)
 
 Selecting **Follow Schedule** returns the thermostat to the schedule configured in the Salus Smart Home app.
+
+### Altech notes
+
+- The ALTHRSQ800WRF reports the same blocks as an FC600, so it shares its
+  controls, with `SystemMode 0` read as `Off` and the `Fan only` / `Dry` modes.
+- One thermostat is the **master** (`sComm.HVACMaster`): its mode drives the
+  other zones, and only it carries the mode schedule switch.
+- Each thermostat reports humidity, battery level, a battery alarm, and its
+  optimum start setting.
+- The control box sensors are raw gateway numbers: they are not mapped to labels yet.
+- The heat pump's static pressure is not available: the control box does not report it.
 
 ## Troubleshooting
 
@@ -235,7 +256,7 @@ gateway MAC address, and the names you gave your devices.
 For support requests, include:
 
 - Home Assistant version
-- `homeassistant_salus` version
+- `HA-Salus` version
 - `salus-it600-client` version (from `custom_components/salus/manifest.json`)
 - Gateway model (UGE600 or UG800) if known
 - Whether the gateway uses legacy or newer firmware if known
@@ -263,7 +284,7 @@ Protocol auto-detection order:
 
 A rejected attempt is identified by a characteristic 33-byte reject frame (trailer byte `0xAE`).
 
-For full protocol implementation details, see the [`salus-it600-client`](https://github.com/Jordi-14/salus-it600-client) library documentation.
+For full protocol implementation details, see the [`salus-it600-client`](https://github.com/NicolasJOnGithub/salus-it600-client) library documentation.
 
 ## Development and testing
 
@@ -282,11 +303,11 @@ If you are moving from another fork or an older custom repository entry, see
 
 ## Project origin
 
-This repository is a fork of [`epoplavskis/homeassistant_salus`](https://github.com/epoplavskis/homeassistant_salus), which is a fork of [`konradb3/homeassistant_salus`](https://github.com/konradb3/homeassistant_salus).
+This repository, maintained by [@NicolasJOnGithub](https://github.com/NicolasJOnGithub), is a fork of [`Jordi-14/homeassistant_salus`](https://github.com/Jordi-14/homeassistant_salus) that adds the Altech heat pump support. That project is itself a fork of [`epoplavskis/homeassistant_salus`](https://github.com/epoplavskis/homeassistant_salus), which is a fork of [`konradb3/homeassistant_salus`](https://github.com/konradb3/homeassistant_salus).
 
 It incorporates and reworks feature ideas from Leonard Pitzu's [`leonardpitzu/homeassistant_salus`](https://github.com/leonardpitzu/homeassistant_salus) fork, including broader device coverage, UG800/new-firmware support, TRV-related entities, SQ610 improvements, smart-plug metering, and thermostat lock support. Leonard Pitzu has since joined development here, and his fork has been retired.
 
-Protocol and parsing logic lives in the reusable [`salus-it600-client`](https://github.com/Jordi-14/salus-it600-client) library. This repository exposes those capabilities through Home Assistant entities, diagnostics, options, repairs, and translations.
+Protocol and parsing logic lives in the reusable `salus-it600-client` library ([this fork](https://github.com/NicolasJOnGithub/salus-it600-client), upstream [`Jordi-14/salus-it600-client`](https://github.com/Jordi-14/salus-it600-client)). This repository exposes those capabilities through Home Assistant entities, diagnostics, options, repairs, and translations.
 
 ## License
 

@@ -2,15 +2,14 @@
   "domain": "salus",
   "name": "Salus iT600 (NJU)",
   "codeowners": [
-    "@Jordi-14",
-    "@leonardpitzu"
+    "@NicolasJOnGithub"
   ],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/Jordi-14/homeassistant_salus",
+  "documentation": "https://github.com/NicolasJOnGithub/HA-Salus",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/Jordi-14/homeassistant_salus/issues",
+  "issue_tracker": "https://github.com/NicolasJOnGithub/HA-Salus/issues",
   "loggers": [
     "salus_it600"
   ],
@@ -18,5 +17,5 @@
   "requirements": [
     "salus-it600-client@git+https://github.com/NicolasJOnGithub/salus-it600-client@master"
   ],
-  "version": "0.9.22"
+  "version": "0.9.23"
 }
