@@ -96,6 +96,12 @@ One lock entity per thermostat that supports child lock. Allows **locking/unlock
 |---|---|
 | **Mode** | it600MINITRV mode: **Auto** (follow the paired thermostat), **Manual on (open)**, or **Manual off (closed)**. Shows as unknown while the TRV reports a mode it entered on its own |
 
+### Numbers
+
+| Number | Description |
+|---|---|
+| **Zone damper min / max setting** | Altech control box: sets each zone damper's minimum and maximum opening angle (0-90°). **Disabled by default**: it changes the airflow of the installation, enable it in the entity settings on purpose |
+
 ### Services
 
 | Service | Description |

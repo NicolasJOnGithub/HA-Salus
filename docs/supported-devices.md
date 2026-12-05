@@ -23,7 +23,7 @@ entities from normalized `salus-it600-client` models whenever possible.
 | Device | Home Assistant entities | Notes |
 |---|---|---|
 | PS600 | Temperature sensor, battery sensor when reported | Standalone temperature sensor. |
-| ALTHRCU800 (Altech control box) | Master mode, master fan, running status, error status, heat pump running time, master thermostat, signal strength; per zone: damper output (%), damper min / max angle (°) | Raw gateway values, not mapped to labels yet. Unused zones (no bound thermostat) are skipped. Static pressure is not reported. |
+| ALTHRCU800 (Altech control box) | Zone damper min / max setting `number` entities (disabled by default), master mode, master fan, running status, error status, heat pump running time, master thermostat, signal strength; per zone: damper output (%), damper min / max angle (°) | Raw gateway values, not mapped to labels yet. Unused zones (no bound thermostat) are skipped. Static pressure is not reported. |
 | Thermostat humidity fields | Humidity sensor | Exposed when the thermostat reports humidity through normalized client fields. |
 | Thermostat floor probe fields | Floor temperature sensor | Exposed when the thermostat reports an external floor probe value. |
 | Smart plug metering fields | Power and energy sensors | Exposed for supported plug and relay devices that report metering data. |

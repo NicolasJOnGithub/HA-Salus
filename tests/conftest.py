@@ -70,6 +70,9 @@ class FakeGateway:
     async def cancel_climate_holiday(self, device_id: str) -> None:
         self._record("cancel_climate_holiday", device_id)
 
+    async def set_control_box_zone_damper(self, sensor_id: str, angle: int) -> None:
+        self._record("set_control_box_zone_damper", sensor_id, angle)
+
     async def set_mini_trv_mode(self, device_id: str, mode: int) -> None:
         self._record("set_mini_trv_mode", device_id, mode)
 

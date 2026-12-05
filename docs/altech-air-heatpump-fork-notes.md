@@ -111,6 +111,8 @@ at the root of the client repo, since removed) differ in one value only: `sTimeH
   `holiday_end` attributes. `salus.set_holiday` writes `SetHolidaySysMode` / `SetHolidayHeating|CoolingSetpoint`
   (optional), `SetTimeHold`, `SetTimeHoldEnable 1`, `SetHoldType 3`, starting now; `salus.cancel_holiday` (or
   Follow Schedule) writes `SetTimeHoldEnable 0`, `SetHoldType 0`. Write keys assumed from the `Set` convention.
+- **Damper angles.** Per zone, a `number` entity (disabled by default) writes `sComm.SetDamMinP` / `SetDamMaxP` to the
+  zone's control box endpoint (0-90°, min ≤ max). Write keys assumed from the `Set` convention.
 - **Control box values not decoded yet.** `sIntCtr.RunningStatus` keeps bit 4 on; bits 0-1 are a slow-changing
   state (0-3); the byte from bit 8 moves smoothly between 4 and 16, like a measured value, but does not follow the time
   of day. `sCtrBox.HeatPumpRunningTime` is not a counter: it went `15030100` → `15020101` → `15010101` over two days.
