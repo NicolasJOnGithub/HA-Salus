@@ -10,7 +10,7 @@ ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-
 
 The integration installs the client straight from the fork:
 `salus-it600-client @ git+https://github.com/NicolasJOnGithub/salus-it600-client@master` (`manifest.json`).
-The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.23. The client still reports version `0.8.0`.
+The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.24. The client still reports version `0.8.0`.
 
 ## The hardware, as the gateway sees it
 
@@ -111,6 +111,9 @@ at the root of the client repo, since removed) differ in one value only: `sTimeH
   `holiday_end` attributes. `salus.set_holiday` writes `SetHolidaySysMode` / `SetHolidayHeating|CoolingSetpoint`
   (optional), `SetTimeHold`, `SetTimeHoldEnable 1`, `SetHoldType 3`, starting now; `salus.cancel_holiday` (or
   Follow Schedule) writes `SetTimeHoldEnable 0`, `SetHoldType 0`. Write keys assumed from the `Set` convention.
+- **Optimum stop and temperature offset.** "Optimum stop" switch from `sComm.OptimizeStop` (written as
+  `SetOptimizeStop`), "Temperature offset" number from `sTherS.TempCalibration_x10` (tenths of °C, written as
+  `SetTempCalibration_x10`, -3.0 to 3.0 °C). Write keys assumed from the `Set` convention.
 - **Damper angles.** Per zone, a `number` entity (disabled by default) writes `sComm.SetDamMinP` / `SetDamMaxP` to the
   zone's control box endpoint (0-90°, min ≤ max). Write keys assumed from the `Set` convention.
 - **Control box values not decoded yet.** `sIntCtr.RunningStatus` keeps bit 4 on; bits 0-1 are a slow-changing

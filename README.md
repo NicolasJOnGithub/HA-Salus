@@ -85,6 +85,7 @@ Altech thermostats also get configuration switches:
 |---|---|
 | **Mode schedule** | Master thermostat only: turns the Altech mode schedule (programmation) on or off |
 | **Optimum start** | Every zone thermostat: starts early so the room reaches the setpoint when the schedule starts |
+| **Optimum stop** | Every zone thermostat: stops early before the schedule ends, to save energy |
 
 ### Locks
 
@@ -100,6 +101,7 @@ One lock entity per thermostat that supports child lock. Allows **locking/unlock
 
 | Number | Description |
 |---|---|
+| **Temperature offset** | Altech thermostats: offset added to the measured temperature (-3.0 to 3.0 °C) |
 | **Zone damper min / max setting** | Altech control box: sets each zone damper's minimum and maximum opening angle (0-90°). **Disabled by default**: it changes the airflow of the installation, enable it in the entity settings on purpose |
 
 ### Services

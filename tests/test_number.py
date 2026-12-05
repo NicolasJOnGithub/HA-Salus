@@ -8,8 +8,11 @@ from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.salus.const import DOMAIN
 from custom_components.salus.coordinator import SalusData
-from custom_components.salus.number import SalusDamperAngleNumber
-from tests.conftest import FakeCoordinator, make_sensor_device
+from custom_components.salus.number import (
+    SalusDamperAngleNumber,
+    SalusTemperatureOffsetNumber,
+)
+from tests.conftest import FakeCoordinator, make_climate_device, make_sensor_device
 
 BOX = "001e5e0902c5be47"
 DAMPER_MAX = f"{BOX}_zone2_damper_max"
@@ -62,3 +65,34 @@ async def test_rejected_value_reverts():
     with pytest.raises(ServiceValidationError, match="minimum"):
         await entity.async_set_native_value(2)
     assert entity.native_value == 90
+
+
+def _offset_entity(offset):
+    device = make_climate_device(unique_id="zone_001", model="ALTHRSQ800WRF")
+    device.temperature_offset = offset
+    data = SalusData(
+        climate_devices={"zone_001": device},
+        binary_sensor_devices={},
+        switch_devices={},
+        cover_devices={},
+        sensor_devices={},
+    )
+    coord = FakeCoordinator(data=data)
+    return coord, SalusTemperatureOffsetNumber(coord, "zone_001")
+
+
+def test_temperature_offset_attributes():
+    _, entity = _offset_entity(-1.5)
+    assert entity.unique_id == "zone_001_temperature_offset"
+    assert entity.translation_key == "temperature_offset"
+    assert entity.entity_category == EntityCategory.CONFIG
+    assert (entity.native_min_value, entity.native_max_value, entity.native_step) == (-3.0, 3.0, 0.1)
+    assert entity.native_value == -1.5
+    assert entity.device_class is None
+
+
+async def test_set_temperature_offset():
+    coord, entity = _offset_entity(0.0)
+    await entity.async_set_native_value(0.7000001)
+    assert ("set_climate_temperature_offset", "zone_001", 0.7) in coord.gateway.calls
+    assert entity.native_value == 0.7

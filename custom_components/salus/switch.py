@@ -68,17 +68,18 @@ async def async_setup_entry(
             if getattr(device, "schedule_enabled", None) is not None
         },
     )
-    # The client reports optimum_start on every Altech thermostat.
-    async_setup_salus_platform_entities(
-        config_entry,
-        async_add_entities,
-        SalusOptimumStartSwitch,
-        lambda data: {
-            device_id: device
-            for device_id, device in data.climate_devices.items()
-            if getattr(device, "optimum_start", None) is not None
-        },
-    )
+    # The client reports optimum_start / optimum_stop on every Altech thermostat.
+    for entity_class in (SalusOptimumStartSwitch, SalusOptimumStopSwitch):
+        async_setup_salus_platform_entities(
+            config_entry,
+            async_add_entities,
+            entity_class,
+            lambda data, attribute=entity_class.device_attribute: {
+                device_id: device
+                for device_id, device in data.climate_devices.items()
+                if getattr(device, attribute, None) is not None
+            },
+        )
 
 
 class SalusSwitch(SalusEntity, SwitchEntity):
@@ -155,35 +156,53 @@ class SalusModeScheduleSwitch(SalusEntity, SwitchEntity):
         )
 
 
-class SalusOptimumStartSwitch(SalusEntity, SwitchEntity):
-    """Optimum start of an Altech thermostat: start early to reach the setpoint on time."""
+class _SalusAltechFlagSwitch(SalusEntity, SwitchEntity):
+    """A 0/1 setting of an Altech thermostat."""
 
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_translation_key = "optimum_start"
     _data_collection = "climate_devices"
+    device_attribute: str
+    gateway_method: str
 
     def __init__(self, coordinator: Any, device_id: str) -> None:
-        """Initialize the optimum start switch."""
+        """Initialize the setting switch."""
         super().__init__(coordinator, device_id)
-        self._attr_unique_id = f"{device_id}_optimum_start"
+        self._attr_unique_id = f"{device_id}_{self.device_attribute}"
 
     @property
     def is_on(self) -> bool | None:
-        """Return whether optimum start is enabled."""
-        return self._pending_or_reported("is_on", self._device_attr("optimum_start"))
+        """Return whether the setting is enabled."""
+        return self._pending_or_reported("is_on", self._device_attr(self.device_attribute))
+
+    async def _async_set(self, enabled: bool) -> None:
+        method = getattr(self.coordinator.gateway, self.gateway_method)
+        label = self.device_attribute.replace("_", " ")
+        await self._async_run_pending_gateway_command(
+            f"{'enable' if enabled else 'disable'} {label}",
+            lambda: method(self._device_id, enabled),
+            {"is_on": enabled},
+        )
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Enable optimum start."""
-        await self._async_run_pending_gateway_command(
-            "enable optimum start",
-            lambda: self.coordinator.gateway.set_climate_optimum_start(self._device_id, True),
-            {"is_on": True},
-        )
+        """Enable the setting."""
+        await self._async_set(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Disable optimum start."""
-        await self._async_run_pending_gateway_command(
-            "disable optimum start",
-            lambda: self.coordinator.gateway.set_climate_optimum_start(self._device_id, False),
-            {"is_on": False},
-        )
+        """Disable the setting."""
+        await self._async_set(False)
+
+
+class SalusOptimumStartSwitch(_SalusAltechFlagSwitch):
+    """Optimum start of an Altech thermostat: start early to reach the setpoint on time."""
+
+    _attr_translation_key = "optimum_start"
+    device_attribute = "optimum_start"
+    gateway_method = "set_climate_optimum_start"
+
+
+class SalusOptimumStopSwitch(_SalusAltechFlagSwitch):
+    """Optimum stop of an Altech thermostat: stop early before the schedule ends."""
+
+    _attr_translation_key = "optimum_stop"
+    device_attribute = "optimum_stop"
+    gateway_method = "set_climate_optimum_stop"

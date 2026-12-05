@@ -15,6 +15,7 @@ from custom_components.salus.coordinator import SalusData
 from custom_components.salus.switch import (
     SalusModeScheduleSwitch,
     SalusOptimumStartSwitch,
+    SalusOptimumStopSwitch,
     SalusSwitch,
 )
 from tests.conftest import (
@@ -300,3 +301,20 @@ class TestSalusOptimumStartSwitch:
         assert ("set_climate_optimum_start", "zone_001", enabled) in coord.gateway.calls
         assert entity.is_on is enabled
         assert coord.refresh_requests == 1
+
+
+class TestSalusOptimumStopSwitch:
+    """Test the optimum stop switch of the Altech thermostats."""
+
+    @pytest.mark.parametrize(("method", "enabled"), [("async_turn_on", True), ("async_turn_off", False)])
+    async def test_turn_on_and_off(self, method, enabled):
+        device = make_climate_device(unique_id="zone_001", model="ALTHRSQ800WRF")
+        device.optimum_stop = not enabled
+        coord = _coordinator_with_climate(device)
+        entity = SalusOptimumStopSwitch(coord, "zone_001")
+        assert entity.unique_id == "zone_001_optimum_stop"
+        assert entity.translation_key == "optimum_stop"
+        assert entity.is_on is (not enabled)
+        await getattr(entity, method)()
+        assert ("set_climate_optimum_stop", "zone_001", enabled) in coord.gateway.calls
+        assert entity.is_on is enabled

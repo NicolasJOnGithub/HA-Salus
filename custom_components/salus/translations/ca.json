@@ -112,6 +112,14 @@
             },
             "optimum_start": {
                 "name": "Arrencada òptima"
+            },
+            "optimum_stop": {
+                "name": "Parada òptima"
+            }
+        },
+        "number": {
+            "temperature_offset": {
+                "name": "Correcció de temperatura"
             }
         },
         "select": {

@@ -112,6 +112,14 @@
       },
       "optimum_start": {
         "name": "Optimum start"
+      },
+      "optimum_stop": {
+        "name": "Optimum stop"
+      }
+    },
+    "number": {
+      "temperature_offset": {
+        "name": "Temperature offset"
       }
     },
     "select": {
