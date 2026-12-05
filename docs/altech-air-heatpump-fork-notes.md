@@ -103,6 +103,14 @@ at the root of the client repo, since removed) differ in one value only: `sTimeH
   `ErrorBatteryAlarmState_d` is non-zero.
 - **Optimum start.** "Optimum start" switch per thermostat, from `sComm.OptimizeStart`, written as
   `SetOptimizeStart` (assumed from the `Set` prefix convention, as for the mode schedule).
+- **Holiday.** Scheduling a holiday in the Altech app writes nothing holiday-related to the thermostats: the
+  app sends it when the holiday starts, to every zone. In effect, each thermostat has `sComm.HoldType = 3`,
+  `sTimeH.TimeHoldEnable = 1` and `sTimeH.TimeHold` = `08ffffff` + start `YYYYMMDDhhmmss` + an empty 14-`f` slot +
+  end + empty slots (120 characters, local time), then applies `HolidaySysMode` / `HolidayHeatingSetpoint` (mode
+  off: frost setpoint, 4.5 °C). `HolidayActive` stays `0`. Exposed as the **Away** preset with `holiday_start` /
+  `holiday_end` attributes. `salus.set_holiday` writes `SetHolidaySysMode` / `SetHolidayHeating|CoolingSetpoint`
+  (optional), `SetTimeHold`, `SetTimeHoldEnable 1`, `SetHoldType 3`, starting now; `salus.cancel_holiday` (or
+  Follow Schedule) writes `SetTimeHoldEnable 0`, `SetHoldType 0`. Write keys assumed from the `Set` convention.
 - **Control box values not decoded yet.** `sIntCtr.RunningStatus` keeps bit 4 on; bits 0-1 are a slow-changing
   state (0-3); the byte from bit 8 moves smoothly between 4 and 16, like a measured value, but does not follow the time
   of day. `sCtrBox.HeatPumpRunningTime` is not a counter: it went `15030100` → `15020101` → `15010101` over two days.

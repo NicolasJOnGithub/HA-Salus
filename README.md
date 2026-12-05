@@ -100,6 +100,8 @@ One lock entity per thermostat that supports child lock. Allows **locking/unlock
 
 | Service | Description |
 |---|---|
+| `salus.set_holiday` | Altech thermostats: start a holiday now until an end date, with an optional holiday mode (off / heat / cool) and temperature. Target every zone to put the whole house on holiday |
+| `salus.cancel_holiday` | Altech thermostats: end the holiday and go back to the schedule (selecting **Follow Schedule** does the same) |
 | `salus.write_control_box_property` | Experimental: writes one raw property of an Altech ALTHRCU800 control box (`sCtrBox`, `sIntCtr`, or `sComm`) |
 
 ## Installation
@@ -200,6 +202,8 @@ Selecting **Follow Schedule** returns the thermostat to the schedule configured 
   other zones, and only it carries the mode schedule switch.
 - Each thermostat reports humidity, battery level, a battery alarm, and its
   optimum start setting.
+- During a holiday, the thermostats show the **Away** preset, with
+  `holiday_start` / `holiday_end` attributes. Start one with `salus.set_holiday`.
 - The control box sensors are raw gateway numbers: they are not mapped to labels yet.
 - The heat pump's static pressure is not available: the control box does not report it.
 
