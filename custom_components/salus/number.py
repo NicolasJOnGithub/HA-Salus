@@ -5,10 +5,9 @@ from __future__ import annotations
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import DEGREE, EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import SalusConfigEntry, SalusDataUpdateCoordinator
-from .entity import SalusEntity, async_setup_salus_platform_entities
+from .entity import AddConfigEntryEntitiesCallback, SalusEntity, async_setup_salus_platform_entities
 
 PARALLEL_UPDATES = 1
 
@@ -18,7 +17,7 @@ DAMPER_SENSOR_SUFFIXES = ("_damper_min", "_damper_max")
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: SalusConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Salus number entities from a config entry."""
     # One setter per zone damper min / max sensor reported by the control box.
@@ -72,7 +71,7 @@ class SalusDamperAngleNumber(SalusEntity, NumberEntity):
     def native_value(self) -> float | None:
         """Return the angle reported by the damper sensor."""
         value = self._pending_or_reported("native_value", self._device_attr("state"))
-        return None if value is None else float(value)
+        return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the new angle to the zone damper."""

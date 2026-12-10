@@ -3,49 +3,50 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any
 
+try:
+    import probatio as vol
+except ImportError:  # Home Assistant before 2026.12
+    import voluptuous as vol
 from homeassistant.components.climate import ClimateEntity
 from homeassistant.components.climate.const import (
     ClimateEntityFeature,
     HVACAction,
     HVACMode,
 )
-from datetime import datetime
-
-import voluptuous as vol
 from homeassistant.const import ATTR_TEMPERATURE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_platform
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
-from salus_it600.device_models import is_alth_thermostat_model
 from salus_it600.const import HoldType
 from salus_it600.device_models import (
     SQ610_HOLD_AUTO,
+    SQ610_HOLD_AWAY,
     SQ610_HOLD_PERMANENT,
     SQ610_HOLD_STANDBY,
-    SQ610_HOLD_AWAY,
     SQ610_MODE_COOL,
+    is_altech_model,
 )
 from salus_it600.models import running_state_is_cooling
 
 from ._climate_state import (
     HA_TO_RAW_FAN_MODE,
+    PRESET_AWAY,
     PRESET_ECO,
     PRESET_FOLLOW_SCHEDULE,
     PRESET_PERMANENT_HOLD,
-    PRESET_STANDBY,
-    PRESET_AWAY,
     PRESET_SCHEDULE_OVERRIDE,
+    PRESET_STANDBY,
+    RAW_PRESET_AWAY,
     RAW_PRESET_ECO,
     RAW_PRESET_FOLLOW_SCHEDULE,
     RAW_PRESET_OFF,
     RAW_PRESET_PERMANENT_HOLD,
     RAW_PRESET_SCHEDULE_OVERRIDE,
-    RAW_PRESET_AWAY,
     ClimateCapabilities,
     ClimateViewState,
     build_climate_capabilities,
@@ -55,7 +56,7 @@ from ._climate_state import (
 )
 from .const import TARGET_TEMPERATURE_DEBOUNCE_SECONDS
 from .coordinator import SalusConfigEntry, SalusDataUpdateCoordinator
-from .entity import SalusEntity, async_setup_salus_platform_entities
+from .entity import AddConfigEntryEntitiesCallback, SalusEntity, async_setup_salus_platform_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,7 +118,7 @@ RAW_TO_HA_PRESET = {
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: SalusConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Salus thermostats from a config entry."""
     async_setup_salus_platform_entities(
@@ -132,7 +133,7 @@ async def async_setup_entry(
         {
             vol.Required("end"): cv.datetime,
             vol.Optional("hvac_mode"): vol.In([HVACMode.OFF, HVACMode.HEAT, HVACMode.COOL]),
-            vol.Optional(ATTR_TEMPERATURE): vol.Coerce(float),
+            vol.Optional(ATTR_TEMPERATURE): vol.All(vol.Coerce(float), vol.Range(min=5, max=35)),
         },
         "async_set_holiday",
     )
@@ -327,7 +328,7 @@ class SalusThermostat(SalusEntity, ClimateEntity):
 
     def _require_altech(self) -> None:
         """Raise when the thermostat has no Altech holiday mode."""
-        if not is_alth_thermostat_model(self._device_attr("model")):
+        if not is_altech_model(self._device_attr("model")):
             raise ServiceValidationError(
                 f"Salus device {self._device_id} does not support holidays (Altech thermostats only)"
             )
@@ -340,7 +341,8 @@ class SalusThermostat(SalusEntity, ClimateEntity):
     ) -> None:
         """Start an Altech holiday now, until ``end``."""
         self._require_altech()
-        # The thermostat keeps local time: send naive local dates.
+        # The thermostat keeps the gateway's local time, assumed to be Home Assistant's
+        # time zone: send naive local dates.
         local_end = dt_util.as_local(end).replace(tzinfo=None) if end.tzinfo else end
         start = dt_util.now().replace(tzinfo=None, microsecond=0)
         await self._async_run_gateway_command(
@@ -701,9 +703,10 @@ class SalusThermostat(SalusEntity, ClimateEntity):
 
         if preset_mode == PRESET_SCHEDULE_OVERRIDE:
             return
-        if preset_mode == PRESET_AWAY and self._is_fc600:
-            # Altech holiday: started with the salus.set_holiday service, it needs an end date.
-            return
+        if preset_mode == PRESET_AWAY and is_altech_model(self._device_attr("model")):
+            raise ServiceValidationError(
+                "The Altech holiday needs an end date: start it with the salus.set_holiday action"
+            )
 
         raw_preset_mode = EXPOSED_PRESET_TO_RAW.get(preset_mode)
         if raw_preset_mode is None:

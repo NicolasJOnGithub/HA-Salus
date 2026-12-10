@@ -8,21 +8,13 @@ from contextlib import suppress
 from typing import Any
 
 from homeassistant.const import CONF_HOST, CONF_TOKEN
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import (
-    ConfigEntryAuthFailed,
-    ConfigEntryNotReady,
-    HomeAssistantError,
-    ServiceValidationError,
-)
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-import voluptuous as vol
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.config_validation import config_entry_only_config_schema
-
+from homeassistant.helpers.typing import ConfigType
 from salus_it600.exceptions import (
-    IT600Error,
     IT600AuthenticationError,
     IT600ConnectionError,
     IT600UnsupportedFirmwareError,
@@ -38,43 +30,18 @@ from .const import (
 )
 from .coordinator import SalusConfigEntry, SalusData, SalusDataUpdateCoordinator, SalusRuntimeData
 from .sensor import sensor_device_registry_unique_id
+from .services import async_setup_services
 from .switch import switch_device_registry_unique_id
 
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = config_entry_only_config_schema(DOMAIN)
 
-SERVICE_WRITE_CONTROL_BOX_PROPERTY = "write_control_box_property"
-WRITE_CONTROL_BOX_SCHEMA = vol.Schema(
-    {
-        vol.Required("device_id"): cv.string,
-        vol.Required("section"): vol.In(["sCtrBox", "sIntCtr", "sComm"]),
-        vol.Required("property"): cv.string,
-        vol.Required("value"): vol.Any(vol.Coerce(int), cv.string),
-    }
-)
 
-
-async def _async_write_control_box_property(call: ServiceCall) -> None:
-    """Experimental: write one property of an ALTHRCU800 control box."""
-    hass = call.hass
-    device_id = call.data["device_id"]
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        gateway = entry.runtime_data.gateway
-        if device_id not in getattr(gateway, "_control_boxes", {}):
-            continue
-        try:
-            await gateway.write_control_box_property(
-                device_id,
-                call.data["section"],
-                call.data["property"],
-                call.data["value"],
-            )
-        except IT600Error as err:
-            raise HomeAssistantError(f"Control box write failed: {err}") from err
-        await entry.runtime_data.coordinator.async_request_refresh()
-        return
-    raise ServiceValidationError(f"No control box with UniID {device_id} found")
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the integration's actions."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SalusConfigEntry) -> bool:
@@ -104,13 +71,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: SalusConfigEntry) -> boo
         _async_register_gateway_device(hass, entry, gateway_info)
 
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-        if not hass.services.has_service(DOMAIN, SERVICE_WRITE_CONTROL_BOX_PROPERTY):
-            hass.services.async_register(
-                DOMAIN,
-                SERVICE_WRITE_CONTROL_BOX_PROPERTY,
-                _async_write_control_box_property,
-                schema=WRITE_CONTROL_BOX_SCHEMA,
-            )
         entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     except Exception:
         with suppress(Exception):

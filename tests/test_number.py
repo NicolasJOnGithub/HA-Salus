@@ -11,8 +11,10 @@ from custom_components.salus.coordinator import SalusData
 from custom_components.salus.number import (
     SalusDamperAngleNumber,
     SalusTemperatureOffsetNumber,
+    async_setup_entry,
 )
 from tests.conftest import FakeCoordinator, make_climate_device, make_sensor_device
+from tests.ha_helpers import device_info_dict
 
 BOX = "001e5e0902c5be47"
 DAMPER_MAX = f"{BOX}_zone2_damper_max"
@@ -46,7 +48,7 @@ def test_entity_attributes():
     assert entity.entity_registry_enabled_default is False
     assert (entity.native_min_value, entity.native_max_value, entity.native_unit_of_measurement) == (0, 90, "°")
     assert entity.native_value == 90
-    assert entity.device_info["identifiers"] == {(DOMAIN, BOX)}
+    assert device_info_dict(entity.device_info)["identifiers"] == {(DOMAIN, BOX)}
 
 
 async def test_set_value():
@@ -96,3 +98,28 @@ async def test_set_temperature_offset():
     await entity.async_set_native_value(0.7000001)
     assert ("set_climate_temperature_offset", "zone_001", 0.7) in coord.gateway.calls
     assert entity.native_value == 0.7
+
+
+async def test_numbers_for_dampers_and_altech_offsets_only():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    coord = _coordinator()
+    zone = make_climate_device(unique_id="zone_001", model="ALTHRSQ800WRF")
+    zone.temperature_offset = 0.0
+    other = make_climate_device(unique_id="sq610", model="SQ610RF")
+    coord.data.climate_devices.update({"zone_001": zone, "sq610": other})
+    coord.async_add_listener = Mock(return_value=lambda: None)
+    entry = SimpleNamespace(runtime_data=SimpleNamespace(coordinator=coord), async_on_unload=Mock())
+    add_entities = Mock()
+
+    await async_setup_entry(None, entry, add_entities)
+
+    unique_ids = sorted(e.unique_id for call in add_entities.call_args_list for e in call.args[0])
+    assert unique_ids == [f"{DAMPER_MAX}_setting", "zone_001_temperature_offset"]
+
+
+def test_non_numeric_damper_state_is_unknown():
+    coord = _coordinator()
+    coord.data.sensor_devices[DAMPER_MAX].state = "n/a"
+    assert SalusDamperAngleNumber(coord, DAMPER_MAX).native_value is None

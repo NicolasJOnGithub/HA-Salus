@@ -3,13 +3,26 @@
 from __future__ import annotations
 
 from datetime import datetime
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
+
+try:
+    import probatio as vol
+except ImportError:  # Home Assistant before 2026.12
+    import voluptuous as vol
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
 from custom_components.salus._climate_state import PRESET_AWAY, PRESET_FOLLOW_SCHEDULE
-from custom_components.salus.climate import SalusThermostat
+from custom_components.salus.climate import (
+    SERVICE_CANCEL_HOLIDAY,
+    SERVICE_SET_HOLIDAY,
+    SalusThermostat,
+    async_setup_entry,
+)
 from custom_components.salus.coordinator import SalusData
 from tests.conftest import FakeCoordinator, make_climate_device, make_fc600_device
 
@@ -54,9 +67,10 @@ def test_no_holiday():
     assert "holiday_end" not in entity.extra_state_attributes
 
 
-async def test_selecting_away_does_nothing():
+async def test_selecting_away_points_to_the_holiday_action():
     coord, entity = _entity(_altech(holiday=True))
-    await entity.async_set_preset_mode(PRESET_AWAY)
+    with pytest.raises(ServiceValidationError, match="set_holiday"):
+        await entity.async_set_preset_mode(PRESET_AWAY)
     assert coord.gateway.calls == []
 
 
@@ -86,3 +100,30 @@ async def test_holiday_services_reject_other_thermostats(method):
     with pytest.raises(ServiceValidationError, match="Altech"):
         await getattr(entity, method)(**kwargs)
     assert coord.gateway.calls == []
+
+
+async def test_holiday_actions_are_registered_with_a_validated_schema():
+    coord, _ = _entity(_altech(holiday=False))
+    coord.async_add_listener = Mock(return_value=lambda: None)
+    entry = SimpleNamespace(runtime_data=SimpleNamespace(coordinator=coord), async_on_unload=Mock())
+    platform = Mock()
+    with patch(
+        "custom_components.salus.climate.entity_platform.async_get_current_platform",
+        return_value=platform,
+    ):
+        await async_setup_entry(None, entry, Mock())
+
+    calls = {call.args[0]: call.args[1:] for call in platform.async_register_entity_service.call_args_list}
+    assert calls[SERVICE_CANCEL_HOLIDAY] == ({}, "async_cancel_holiday")
+    fields, method = calls[SERVICE_SET_HOLIDAY]
+    assert method == "async_set_holiday"
+    schema = cv.make_entity_service_schema(fields)
+    data = schema({"entity_id": "climate.cuisine", "end": "2027-01-10 18:00", "hvac_mode": "off", "temperature": "19"})
+    assert data["end"] == datetime(2027, 1, 10, 18, 0)
+    assert data["temperature"] == 19.0
+    for bad in ({"temperature": 80}, {"hvac_mode": "dry"}, {}):
+        payload = {"entity_id": "climate.cuisine", "end": "2027-01-10 18:00", **bad}
+        if not bad:
+            payload.pop("end")
+        with pytest.raises(vol.Invalid):
+            schema(payload)

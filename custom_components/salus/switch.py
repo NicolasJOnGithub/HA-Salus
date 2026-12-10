@@ -7,10 +7,9 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .coordinator import SalusConfigEntry, SalusData
-from .entity import SalusEntity, async_setup_salus_platform_entities
+from .coordinator import SalusConfigEntry, SalusData, SalusDataUpdateCoordinator
+from .entity import AddConfigEntryEntitiesCallback, SalusEntity, async_setup_salus_platform_entities
 
 PARALLEL_UPDATES = 1
 
@@ -48,7 +47,7 @@ def switch_device_registry_unique_id(
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: SalusConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Salus switches from a config entry."""
     async_setup_salus_platform_entities(
@@ -57,19 +56,9 @@ async def async_setup_entry(
         SalusSwitch,
         lambda data: data.switch_devices,
     )
-    # The client reports schedule_enabled only on the Altech master thermostat.
-    async_setup_salus_platform_entities(
-        config_entry,
-        async_add_entities,
-        SalusModeScheduleSwitch,
-        lambda data: {
-            device_id: device
-            for device_id, device in data.climate_devices.items()
-            if getattr(device, "schedule_enabled", None) is not None
-        },
-    )
-    # The client reports optimum_start / optimum_stop on every Altech thermostat.
-    for entity_class in (SalusOptimumStartSwitch, SalusOptimumStopSwitch):
+    # Altech settings: the client reports schedule_enabled on the master zone only,
+    # optimum_start / optimum_stop on every zone, and None when unsupported.
+    for entity_class in (SalusModeScheduleSwitch, SalusOptimumStartSwitch, SalusOptimumStopSwitch):
         async_setup_salus_platform_entities(
             config_entry,
             async_add_entities,
@@ -122,40 +111,6 @@ class SalusSwitch(SalusEntity, SwitchEntity):
         )
 
 
-class SalusModeScheduleSwitch(SalusEntity, SwitchEntity):
-    """Mode schedule (programmation) of an Altech master thermostat."""
-
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_translation_key = "mode_schedule"
-    _data_collection = "climate_devices"
-
-    def __init__(self, coordinator: Any, device_id: str) -> None:
-        """Initialize the mode schedule switch."""
-        super().__init__(coordinator, device_id)
-        self._attr_unique_id = f"{device_id}_mode_schedule"
-
-    @property
-    def is_on(self) -> bool | None:
-        """Return whether the mode schedule is enabled."""
-        return self._pending_or_reported("is_on", self._device_attr("schedule_enabled"))
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        """Enable the mode schedule."""
-        await self._async_run_pending_gateway_command(
-            "enable mode schedule",
-            lambda: self.coordinator.gateway.set_climate_schedule_enabled(self._device_id, True),
-            {"is_on": True},
-        )
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        """Disable the mode schedule."""
-        await self._async_run_pending_gateway_command(
-            "disable mode schedule",
-            lambda: self.coordinator.gateway.set_climate_schedule_enabled(self._device_id, False),
-            {"is_on": False},
-        )
-
-
 class _SalusAltechFlagSwitch(SalusEntity, SwitchEntity):
     """A 0/1 setting of an Altech thermostat."""
 
@@ -163,11 +118,12 @@ class _SalusAltechFlagSwitch(SalusEntity, SwitchEntity):
     _data_collection = "climate_devices"
     device_attribute: str
     gateway_method: str
+    unique_id_suffix: str
 
-    def __init__(self, coordinator: Any, device_id: str) -> None:
+    def __init__(self, coordinator: SalusDataUpdateCoordinator, device_id: str) -> None:
         """Initialize the setting switch."""
         super().__init__(coordinator, device_id)
-        self._attr_unique_id = f"{device_id}_{self.device_attribute}"
+        self._attr_unique_id = f"{device_id}_{self.unique_id_suffix}"
 
     @property
     def is_on(self) -> bool | None:
@@ -175,6 +131,7 @@ class _SalusAltechFlagSwitch(SalusEntity, SwitchEntity):
         return self._pending_or_reported("is_on", self._device_attr(self.device_attribute))
 
     async def _async_set(self, enabled: bool) -> None:
+        """Write the setting through the gateway method of the subclass."""
         method = getattr(self.coordinator.gateway, self.gateway_method)
         label = self.device_attribute.replace("_", " ")
         await self._async_run_pending_gateway_command(
@@ -192,12 +149,22 @@ class _SalusAltechFlagSwitch(SalusEntity, SwitchEntity):
         await self._async_set(False)
 
 
+class SalusModeScheduleSwitch(_SalusAltechFlagSwitch):
+    """Mode schedule of the Altech master zone (only the master reports it)."""
+
+    _attr_translation_key = "mode_schedule"
+    device_attribute = "schedule_enabled"
+    gateway_method = "set_climate_schedule_enabled"
+    unique_id_suffix = "mode_schedule"
+
+
 class SalusOptimumStartSwitch(_SalusAltechFlagSwitch):
     """Optimum start of an Altech thermostat: start early to reach the setpoint on time."""
 
     _attr_translation_key = "optimum_start"
     device_attribute = "optimum_start"
     gateway_method = "set_climate_optimum_start"
+    unique_id_suffix = "optimum_start"
 
 
 class SalusOptimumStopSwitch(_SalusAltechFlagSwitch):
@@ -206,3 +173,4 @@ class SalusOptimumStopSwitch(_SalusAltechFlagSwitch):
     _attr_translation_key = "optimum_stop"
     device_attribute = "optimum_stop"
     gateway_method = "set_climate_optimum_stop"
+    unique_id_suffix = "optimum_stop"

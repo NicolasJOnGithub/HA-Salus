@@ -17,6 +17,7 @@ from custom_components.salus.switch import (
     SalusOptimumStartSwitch,
     SalusOptimumStopSwitch,
     SalusSwitch,
+    async_setup_entry,
 )
 from tests.conftest import (
     FakeCoordinator,
@@ -24,6 +25,7 @@ from tests.conftest import (
     make_cover_device,
     make_switch_device,
 )
+from tests.ha_helpers import device_info_dict
 
 
 def _coordinator_with_switches(*devices, cover_devices=()):
@@ -69,7 +71,7 @@ class TestSalusSwitchProperties:
         device = make_switch_device(unique_id="switch_001", model="SP600")
         coord = _coordinator_with_switches(device)
         entity = SalusSwitch(coord, "switch_001")
-        info = entity.device_info
+        info = device_info_dict(entity.device_info)
         assert info["manufacturer"] == "SALUS"
         assert info["model"] == "SP600"
         assert (DOMAIN, "switch_001") in info["identifiers"]
@@ -82,7 +84,7 @@ class TestSalusSwitchProperties:
         )
         coord = _coordinator_with_switches(device)
         entity = SalusSwitch(coord, "rs600_001_1")
-        info = entity.device_info
+        info = device_info_dict(entity.device_info)
         assert (DOMAIN, "rs600_001") in info["identifiers"]
 
     def test_switch_endpoint_with_matching_cover_uses_base_uni_id(self):
@@ -94,7 +96,7 @@ class TestSalusSwitchProperties:
         )
         coord = _coordinator_with_switches(device, cover_devices=(cover,))
         entity = SalusSwitch(coord, "rs600_001_1")
-        info = entity.device_info
+        info = device_info_dict(entity.device_info)
         assert (DOMAIN, "rs600_001") in info["identifiers"]
 
     def test_sr600_device_info_uses_base_uni_id(self):
@@ -105,7 +107,7 @@ class TestSalusSwitchProperties:
         )
         coord = _coordinator_with_switches(device)
         entity = SalusSwitch(coord, "sr600_001_1")
-        info = entity.device_info
+        info = device_info_dict(entity.device_info)
         assert (DOMAIN, "sr600_001") in info["identifiers"]
 
     def test_available_true(self):
@@ -253,7 +255,7 @@ class TestSalusModeScheduleSwitch:
         assert entity.unique_id == "master_001_mode_schedule"
         assert entity.translation_key == "mode_schedule"
         assert entity.entity_category == EntityCategory.CONFIG
-        assert (DOMAIN, "master_001") in entity.device_info["identifiers"]
+        assert (DOMAIN, "master_001") in device_info_dict(entity.device_info)["identifiers"]
 
     @pytest.mark.parametrize("enabled", [True, False])
     def test_is_on_reflects_the_thermostat(self, enabled):
@@ -286,7 +288,7 @@ class TestSalusOptimumStartSwitch:
         assert entity.unique_id == "zone_001_optimum_start"
         assert entity.translation_key == "optimum_start"
         assert entity.entity_category == EntityCategory.CONFIG
-        assert (DOMAIN, "zone_001") in entity.device_info["identifiers"]
+        assert (DOMAIN, "zone_001") in device_info_dict(entity.device_info)["identifiers"]
 
     @pytest.mark.parametrize("enabled", [True, False])
     def test_is_on_reflects_the_thermostat(self, enabled):
@@ -318,3 +320,30 @@ class TestSalusOptimumStopSwitch:
         await getattr(entity, method)()
         assert ("set_climate_optimum_stop", "zone_001", enabled) in coord.gateway.calls
         assert entity.is_on is enabled
+
+
+async def test_altech_setting_switches_follow_what_the_client_reports():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    master = make_climate_device(unique_id="master", model="ALTHRSQ800WRF")
+    master.schedule_enabled, master.optimum_start, master.optimum_stop = False, True, False
+    zone = make_climate_device(unique_id="zone", model="ALTHRSQ800WRF")
+    zone.schedule_enabled, zone.optimum_start, zone.optimum_stop = None, False, False
+    other = make_climate_device(unique_id="sq610", model="SQ610RF")
+    data = SalusData(
+        climate_devices={d.unique_id: d for d in (master, zone, other)},
+        binary_sensor_devices={}, switch_devices={}, cover_devices={}, sensor_devices={},
+    )
+    coord = FakeCoordinator(data=data)
+    coord.async_add_listener = Mock(return_value=lambda: None)
+    entry = SimpleNamespace(runtime_data=SimpleNamespace(coordinator=coord), async_on_unload=Mock())
+    add_entities = Mock()
+
+    await async_setup_entry(None, entry, add_entities)
+
+    unique_ids = sorted(e.unique_id for call in add_entities.call_args_list for e in call.args[0])
+    assert unique_ids == [
+        "master_mode_schedule", "master_optimum_start", "master_optimum_stop",
+        "zone_optimum_start", "zone_optimum_stop",
+    ]

@@ -12,17 +12,19 @@ from homeassistant.components.climate.const import (
     FAN_LOW,
     FAN_MEDIUM,
     FAN_OFF,
-    PRESET_ECO as HA_PRESET_ECO,
     ClimateEntityFeature,
     HVACAction,
     HVACMode,
+)
+from homeassistant.components.climate.const import (
+    PRESET_ECO as HA_PRESET_ECO,
 )
 from salus_it600.device_models import (
     SQ610_HOLD_STANDBY,
     SQ610_MODE_COOL,
     SQ610_MODE_EMERGENCY_HEAT,
     SQ610_MODE_HEAT,
-    is_alth_thermostat_model,
+    is_altech_model,
     is_fan_coil_model,
     is_sq610_model,
 )
@@ -137,8 +139,9 @@ def is_sq610_device(device: Any) -> bool:
 
 
 def is_fc600_device(device: Any) -> bool:
-    """Return whether the device is an FC600-family fan coil."""
-    return is_fan_coil_model(getattr(device, "model", None))
+    """Return whether the device uses FC600-style independent mode/preset controls."""
+    model = getattr(device, "model", None)
+    return is_fan_coil_model(model) or is_altech_model(model)
 
 
 def build_climate_view_state(
@@ -260,7 +263,7 @@ def _supports_cooling(device: Any | None) -> bool:
     """Return whether the thermostat exposes a separate cooling mode."""
     if not device:
         return False
-    if is_sq610_device(device):
+    if is_sq610_device(device) or is_altech_model(getattr(device, "model", None)):
         return bool(getattr(device, "supports_cooling", False))
     return bool(
         is_fc600_device(device)
@@ -276,18 +279,13 @@ def _build_hvac_modes(
     """Return the HVAC modes to expose for a thermostat."""
     if device is None:
         return []
-    if is_alth_thermostat_model(getattr(device, "model", None)):
-        return [
-            HVACMode.OFF,
-            HVACMode.HEAT,
-            HVACMode.COOL,
-            HVACMode.FAN_ONLY,
-            HVACMode.DRY,
-        ]
     if capabilities.uses_independent_preset_control:
         modes = [HVACMode.OFF, HVACMode.HEAT]
         if capabilities.supports_cooling:
             modes.append(HVACMode.COOL)
+        # Altech SQ800 zones also report fan only and dry.
+        reported = getattr(device, "hvac_modes", None) or ()
+        modes.extend(mode for mode in (HVACMode.FAN_ONLY, HVACMode.DRY) if mode in reported)
         return modes
     modes = []
     if capabilities.supports_off:

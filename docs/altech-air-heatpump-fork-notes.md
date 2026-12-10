@@ -1,7 +1,26 @@
 # Altech Air / Air heat pump support: fork notes
 
 What this fork adds on top of upstream, to control an Altech air-to-air heat pump (ALTHRCU800 control box +
-ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-12-04.
+ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-12-10.
+
+## Since 0.9.25: aligned with upstream, contributed back
+
+Both forks now merge `Jordi-14`'s latest master (integration 0.9.13b3, client 0.9.0b2: MiniTRV recovery, HA 2026.12
+compatibility, his own Altech SQ800 support) and the reviewed `altech-air-heatpump` branches, opened upstream as
+[salus-it600-client#47](https://github.com/Jordi-14/salus-it600-client/pull/47) and
+[homeassistant_salus#83](https://github.com/Jordi-14/homeassistant_salus/pull/83). What changed for this installation:
+
+- The Altech checks use upstream's `is_altech_model`; the thermostat is no longer classified as an FC600.
+- Off is still `SystemMode 0` (the second commit of each PR). A zone switched off now also reports the `Off` preset,
+  and picking another preset turns it back on in heat.
+- The control box is detected by `ALTHRCU` only: before, every zone thermostat was also taken for a control box and
+  got stray "on/off switch disabled", "device error code" and signal sensors, which can be deleted.
+- Holiday input is validated (naive dates, 5-35 °C), and selecting Away alone raises an error pointing to
+  `salus.set_holiday`.
+- Fork only: `salus.write_control_box_property` stays, now administrators only, behind the gateway lock and timeout,
+  and limited to `Set*` fields.
+
+The tables below describe the fork's history up to 0.9.24.
 
 | Repo | Fork point (upstream) | Fork commits |
 |---|---|---|
@@ -10,7 +29,7 @@ ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-
 
 The integration installs the client straight from the fork:
 `salus-it600-client @ git+https://github.com/NicolasJOnGithub/salus-it600-client@master` (`manifest.json`).
-The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.24. The client still reports version `0.8.0`.
+The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.25. The client reports upstream's `0.9.0b2`.
 
 ## The hardware, as the gateway sees it
 

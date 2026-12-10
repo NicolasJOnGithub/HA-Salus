@@ -7,7 +7,7 @@
 
 A custom [Home Assistant](https://www.home-assistant.io/) integration that lets you control and monitor your [Salus iT600](https://salus-controls.com/) smart home devices **locally** through the UGE600 or UG800 gateway — thermostats, smart plugs, roller shutters, sensors, and more, all without cloud dependency.
 
-This fork, maintained by [@NicolasJOnGithub](https://github.com/NicolasJOnGithub), adds support for the **Altech air-to-air heat pump** zoning system (ALTHRCU800 control box and ALTHRSQ800WRF zone thermostats) on top of [`Jordi-14/homeassistant_salus`](https://github.com/Jordi-14/homeassistant_salus). It uses the matching [`salus-it600-client` fork](https://github.com/NicolasJOnGithub/salus-it600-client). Implementation notes: [docs/altech-air-heatpump-fork-notes.md](docs/altech-air-heatpump-fork-notes.md).
+This fork, maintained by [@NicolasJOnGithub](https://github.com/NicolasJOnGithub), adds support for the **Altech air-to-air heat pump** zoning system (ALTHRCU800 control box and ALTHRSQ800WRF zone thermostats) on top of [`Jordi-14/homeassistant_salus`](https://github.com/Jordi-14/homeassistant_salus), and contributes it back ([homeassistant_salus#83](https://github.com/Jordi-14/homeassistant_salus/pull/83), [salus-it600-client#47](https://github.com/Jordi-14/salus-it600-client/pull/47)). It uses the matching [`salus-it600-client` fork](https://github.com/NicolasJOnGithub/salus-it600-client). Implementation notes: [docs/altech-air-heatpump-fork-notes.md](docs/altech-air-heatpump-fork-notes.md).
 
 ## Features
 
@@ -33,10 +33,11 @@ cooling, schedules, and hold states:
   not HVAC `Auto`. Presets are `Follow Schedule`, `Permanent Hold`, and `Eco`
   when the device reports Eco support; `Schedule Override` is shown only while
   active. Fan modes are `auto`, `high`, `medium`, `low`, and `off`.
-- **Altech ALTHRSQ800WRF zone thermostats** — handled like FC600, with the
-  Altech modes: `Off`, `Heat`, `Cool`, `Fan only`, and `Dry`. Presets are
-  `Follow Schedule`, `Permanent Hold`, `Eco`, and `Off`. Changing the mode of
-  the master thermostat makes the other zones follow, as in the Altech app.
+- **Altech ALTHRSQ800WRF zone thermostats** (air-to-air heat pump) — like
+  FC600, with `Fan only` and `Dry` modes as well. Changing the mode of the
+  master zone makes the other zones follow, as in the Altech app. During a
+  holiday the preset shows `Away`, with `holiday_start` / `holiday_end`
+  attributes.
 
 ### Sensors
 
@@ -83,9 +84,9 @@ Altech thermostats also get configuration switches:
 
 | Switch | Description |
 |---|---|
-| **Mode schedule** | Master thermostat only: turns the Altech mode schedule (programmation) on or off |
-| **Optimum start** | Every zone thermostat: starts early so the room reaches the setpoint when the schedule starts |
-| **Optimum stop** | Every zone thermostat: stops early before the schedule ends, to save energy |
+| **Mode schedule** | Master zone only: turns the Altech mode schedule on or off |
+| **Optimum start** | Starts early so the room reaches the setpoint when the schedule starts |
+| **Optimum stop** | Stops early before the schedule ends, to save energy |
 
 ### Locks
 
@@ -102,15 +103,15 @@ One lock entity per thermostat that supports child lock. Allows **locking/unlock
 | Number | Description |
 |---|---|
 | **Temperature offset** | Altech thermostats: offset added to the measured temperature (-3.0 to 3.0 °C) |
-| **Zone damper min / max setting** | Altech control box: sets each zone damper's minimum and maximum opening angle (0-90°). **Disabled by default**: it changes the airflow of the installation, enable it in the entity settings on purpose |
+| **Zone damper min / max setting** | Altech control box: each zone damper's minimum and maximum opening angle (0-90°). **Disabled by default**: it changes the airflow of the installation |
 
 ### Services
 
 | Service | Description |
 |---|---|
-| `salus.set_holiday` | Altech thermostats: start a holiday now until an end date, with an optional holiday mode (off / heat / cool) and temperature. Target every zone to put the whole house on holiday |
-| `salus.cancel_holiday` | Altech thermostats: end the holiday and go back to the schedule (selecting **Follow Schedule** does the same) |
-| `salus.write_control_box_property` | Experimental: writes one raw property of an Altech ALTHRCU800 control box (`sCtrBox`, `sIntCtr`, or `sComm`) |
+| `salus.set_holiday` | Altech thermostats: start a holiday now until an end date, with an optional holiday mode (off / heat / cool) and temperature. Target every zone for the whole house, as the Altech app does |
+| `salus.cancel_holiday` | Altech thermostats: end the holiday (selecting **Follow Schedule** does the same) |
+| `salus.write_control_box_property` | Fork only, experimental, administrators only: write one raw `Set*` property of an Altech ALTHRCU800 control box (`sCtrBox`, `sIntCtr`, or `sComm`), to confirm a key found by comparing dumps |
 
 ## Installation
 
@@ -119,8 +120,8 @@ Minimum supported Home Assistant version: `2024.11.0`.
 ### HACS custom repository (recommended)
 
 This fork is not in the Marketplace / HACS catalog (the catalog entry
-**Salus iT600** is the upstream `Jordi-14/homeassistant_salus`, without Altech
-support). Add it as a custom repository:
+**Salus iT600** is the upstream `Jordi-14/homeassistant_salus`). Add it as a
+custom repository:
 
 1. Open HACS (or **Settings > Marketplace** on HA 2026.11+), then the
    three-dot menu → **Custom repositories**.
@@ -163,11 +164,11 @@ For detailed support status, entity coverage, and known limitations, see
 
 | Category | Devices |
 |---|---|
-| **Climate** | HTRP-RF(50), TS600, VS10WRF/VS10BRF, VS20WRF/VS20BRF, SQ610, SQ610RF, FC600, TRV3RF, Altech ALTHRSQ800WRF |
+| **Climate** | HTRP-RF(50), TS600, VS10WRF/VS10BRF, VS20WRF/VS20BRF, SQ610, SQ610RF, FC600, TRV3RF, ALTHRSQ800WRF (0.9.13b1) |
 | **Heat pump zoning** | Altech ALTHRCU800 control box (sensors, zone dampers) |
 | **Binary sensors** | SW600, WLS600, OS600, SD600, RX10RF, SmokeSensor-EM, TRV10RFM (reported as it600MINITRV) |
 | **Temperature sensors** | PS600, TRV10RFM (cached reading, see [Sensors](#sensors)) |
-| **Switches** | SP600, SPE600, SR600, RS600 relay endpoints, Altech ALTHRSQ800WRF (mode schedule, optimum start) |
+| **Switches** | SP600, SPE600, SR600, RS600 relay endpoints |
 | **Covers** | RS600 |
 | **Locks** | Any thermostat with child-lock support |
 | **Selects** | TRV10RFM / it600MINITRV (mode) |
@@ -204,15 +205,11 @@ Selecting **Follow Schedule** returns the thermostat to the schedule configured 
 
 ### Altech notes
 
-- The ALTHRSQ800WRF reports the same blocks as an FC600, so it shares its
-  controls, with `SystemMode 0` read as `Off` and the `Fan only` / `Dry` modes.
-- One thermostat is the **master** (`sComm.HVACMaster`): its mode drives the
-  other zones, and only it carries the mode schedule switch.
-- Each thermostat reports humidity, battery level, a battery alarm, and its
-  optimum start setting.
-- During a holiday, the thermostats show the **Away** preset, with
-  `holiday_start` / `holiday_end` attributes. Start one with `salus.set_holiday`.
-- The control box sensors are raw gateway numbers: they are not mapped to labels yet.
+- One zone thermostat is the **master** (`sComm.HVACMaster`): its mode drives
+  the other zones, and only it carries the mode schedule switch.
+- Each zone reports humidity, battery level and a battery alarm.
+- The control box sensors are raw gateway values, not mapped to labels yet.
+- Protocol details: the client's `docs/altech-sq800.md`.
 - The heat pump's static pressure is not available: the control box does not report it.
 
 ## Troubleshooting
@@ -296,7 +293,7 @@ Protocol auto-detection order:
 
 A rejected attempt is identified by a characteristic 33-byte reject frame (trailer byte `0xAE`).
 
-For full protocol implementation details, see the [`salus-it600-client`](https://github.com/NicolasJOnGithub/salus-it600-client) library documentation.
+For full protocol implementation details, see the [`salus-it600-client`](https://github.com/Jordi-14/salus-it600-client) library documentation.
 
 ## Development and testing
 
