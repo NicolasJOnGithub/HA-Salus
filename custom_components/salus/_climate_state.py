@@ -80,6 +80,8 @@ RAW_HVAC_ACTION_TO_HA = {
     "idle": HVACAction.IDLE,
     "heating (idling)": HVACAction.IDLE,
     "cooling (idling)": HVACAction.IDLE,
+    "fan": HVACAction.FAN,
+    "drying": HVACAction.DRYING,
 }
 SQ610_SYSTEM_IDLE_MODES = {
     SQ610_MODE_COOL,
@@ -283,9 +285,12 @@ def _build_hvac_modes(
         modes = [HVACMode.OFF, HVACMode.HEAT]
         if capabilities.supports_cooling:
             modes.append(HVACMode.COOL)
-        # Altech SQ800 zones also report fan only and dry.
-        reported = getattr(device, "hvac_modes", None) or ()
-        modes.extend(mode for mode in (HVACMode.FAN_ONLY, HVACMode.DRY) if mode in reported)
+        if is_altech_model(getattr(device, "model", None)):
+            # The client lists what an Altech zone can use: fan only and dry, and on a
+            # follower zone only off and the master's mode.
+            reported = getattr(device, "hvac_modes", None) or ()
+            modes.extend((HVACMode.FAN_ONLY, HVACMode.DRY))
+            modes = [mode for mode in modes if mode in reported]
         return modes
     modes = []
     if capabilities.supports_off:

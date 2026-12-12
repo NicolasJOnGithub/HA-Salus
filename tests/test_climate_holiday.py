@@ -28,11 +28,11 @@ from tests.conftest import FakeCoordinator, make_climate_device, make_fc600_devi
 
 
 def _altech(holiday: bool):
-    device = make_fc600_device(unique_id="zone-1", name="Cuisine")
+    device = make_fc600_device(unique_id="zone-1", name="Zone 1")
     device.model = "ALTHRSQ800WRF"
     device.hvac_modes = ["off", "heat", "cool", "fan_only", "dry"]
-    device.holiday_start = datetime(2026, 12, 5, 16, 31) if holiday else None
-    device.holiday_end = datetime(2026, 12, 5, 16, 40) if holiday else None
+    device.holiday_start = datetime(2030, 1, 1, 16, 31) if holiday else None
+    device.holiday_end = datetime(2030, 1, 1, 16, 40) if holiday else None
     if holiday:
         device.preset_mode = "Away"
         device.preset_modes = [*device.preset_modes, "Away"]
@@ -56,8 +56,8 @@ def test_holiday_shows_as_away_with_its_dates():
     _, entity = _entity(_altech(holiday=True))
     assert entity.preset_mode == PRESET_AWAY
     assert PRESET_AWAY in entity.preset_modes
-    assert entity.extra_state_attributes["holiday_start"] == "2026-12-05T16:31:00"
-    assert entity.extra_state_attributes["holiday_end"] == "2026-12-05T16:40:00"
+    assert entity.extra_state_attributes["holiday_start"] == "2030-01-01T16:31:00"
+    assert entity.extra_state_attributes["holiday_end"] == "2030-01-01T16:40:00"
 
 
 def test_no_holiday():
@@ -85,6 +85,13 @@ async def test_set_holiday_sends_local_naive_dates():
     assert kwargs["temperature"] == 19
     assert kwargs["start"].tzinfo is None
     assert coord.refresh_requests == 1
+
+
+async def test_holiday_temperature_needs_a_mode():
+    coord, entity = _entity(_altech(holiday=False))
+    with pytest.raises(ServiceValidationError):
+        await entity.async_set_holiday(end=datetime(2099, 1, 1), temperature=25)
+    assert coord.gateway.calls == []
 
 
 async def test_cancel_holiday():
@@ -118,11 +125,11 @@ async def test_holiday_actions_are_registered_with_a_validated_schema():
     fields, method = calls[SERVICE_SET_HOLIDAY]
     assert method == "async_set_holiday"
     schema = cv.make_entity_service_schema(fields)
-    data = schema({"entity_id": "climate.cuisine", "end": "2027-01-10 18:00", "hvac_mode": "off", "temperature": "19"})
+    data = schema({"entity_id": "climate.zone_1", "end": "2027-01-10 18:00", "hvac_mode": "off", "temperature": "19"})
     assert data["end"] == datetime(2027, 1, 10, 18, 0)
     assert data["temperature"] == 19.0
     for bad in ({"temperature": 80}, {"hvac_mode": "dry"}, {}):
-        payload = {"entity_id": "climate.cuisine", "end": "2027-01-10 18:00", **bad}
+        payload = {"entity_id": "climate.zone_1", "end": "2027-01-10 18:00", **bad}
         if not bad:
             payload.pop("end")
         with pytest.raises(vol.Invalid):

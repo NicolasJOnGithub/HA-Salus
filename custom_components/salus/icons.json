@@ -29,6 +29,9 @@
     "number": {
       "temperature_offset": {
         "default": "mdi:thermometer-plus"
+      },
+      "mini_trv_refresh_interval": {
+        "default": "mdi:timer-sync-outline"
       }
     },
     "select": {

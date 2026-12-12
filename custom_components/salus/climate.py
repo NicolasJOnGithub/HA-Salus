@@ -155,6 +155,13 @@ class SalusThermostat(SalusEntity, ClimateEntity):
         self._sq610_supports_cooling = False
         self._sq610_logged_unknown_hold_types: set[str] = set()
         self._fc600_resume_preset_mode: str | None = None
+        # Altech: last mode the zone was on in, to turn it back on from off.
+        self._altech_resume_hvac_mode: HVACMode | None = None
+
+    @property
+    def _is_altech(self) -> bool:
+        """Return whether the thermostat is an Altech SQ800 zone."""
+        return is_altech_model(self._device_attr("model"))
 
     @property
     def _is_sq610(self) -> bool:
@@ -180,6 +187,8 @@ class SalusThermostat(SalusEntity, ClimateEntity):
         if self._is_fc600:
             self._remember_current_fc600_preset()
             fc600_resume_preset_mode = self._fc600_resume_preset_mode
+        if self._is_altech:
+            self._remember_altech_hvac_mode(self._device_attr("hvac_mode"))
         return build_climate_view_state(
             self._device,
             sq610_resume_preset_mode=resume_preset_mode,
@@ -341,6 +350,9 @@ class SalusThermostat(SalusEntity, ClimateEntity):
     ) -> None:
         """Start an Altech holiday now, until ``end``."""
         self._require_altech()
+        if temperature is not None and hvac_mode is None:
+            # The setpoint the temperature goes to depends on the mode.
+            raise ServiceValidationError("A holiday temperature needs a holiday mode")
         # The thermostat keeps the gateway's local time, assumed to be Home Assistant's
         # time zone: send naive local dates.
         local_end = dt_util.as_local(end).replace(tzinfo=None) if end.tzinfo else end
@@ -410,6 +422,28 @@ class SalusThermostat(SalusEntity, ClimateEntity):
             self._remember_current_sq610_preset()
         elif self._is_fc600:
             self._remember_current_fc600_preset()
+
+    def _remember_altech_hvac_mode(self, hvac_mode: Any) -> None:
+        """Remember the mode an Altech zone is on in, to turn it back on in it."""
+        if hvac_mode in (HVACMode.HEAT, HVACMode.COOL, HVACMode.FAN_ONLY, HVACMode.DRY):
+            self._altech_resume_hvac_mode = HVACMode(hvac_mode)
+
+    def _altech_turn_on_hvac_mode(self) -> HVACMode:
+        """Return the mode to turn an Altech zone on in: never guessed.
+
+        The last mode it was on in, else the only one offered (a follower zone offers off
+        and the master's mode).
+        """
+        modes = [mode for mode in self.hvac_modes if mode != HVACMode.OFF]
+        if self._altech_resume_hvac_mode in modes:
+            return self._altech_resume_hvac_mode
+        if len(modes) == 1:
+            return modes[0]
+        if not modes:
+            raise ServiceValidationError(
+                f"{self._device_attr("name") or self._device_id} cannot turn on while the master zone is off"
+            )
+        raise ServiceValidationError(f"Choose an HVAC mode to turn {self._device_attr("name") or self._device_id} on")
 
     def _remember_requested_resume_preset(self, preset_mode: str) -> None:
         """Remember an explicitly selected preset for later off/standby resume."""
@@ -642,6 +676,17 @@ class SalusThermostat(SalusEntity, ClimateEntity):
             )
             return
 
+        if self._is_altech and self._device_attr("hold_type") != HoldType.STANDBY:
+            # Off is SystemMode 0 and leaves the hold alone: no preset to restore. A zone
+            # still in the standby hold (how 0.9.13b1 switched off) restores it as FC600 does below.
+            self._remember_altech_hvac_mode(hvac_mode)
+            await self._async_run_pending_gateway_command(
+                "set Altech HVAC mode",
+                lambda: self.coordinator.gateway.set_climate_device_mode(self._device_id, hvac_mode),
+                {"hvac_mode": hvac_mode},
+            )
+            return
+
         if self._is_sq610:
             pending_state = {"hvac_mode": hvac_mode}
             if self._device_attr("hold_type") == SQ610_HOLD_STANDBY:
@@ -729,6 +774,9 @@ class SalusThermostat(SalusEntity, ClimateEntity):
 
     async def async_turn_on(self) -> None:
         """Turn the thermostat on by resuming the previous active preset."""
+        if self._is_altech:
+            await self.async_set_hvac_mode(self._altech_turn_on_hvac_mode())
+            return
         if self._is_sq610:
             self._remember_current_family_preset()
             await self._async_set_raw_preset(self._sq610_resume_raw_preset_mode)

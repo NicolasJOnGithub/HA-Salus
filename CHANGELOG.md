@@ -2,13 +2,31 @@
 
 ## Unreleased
 
+- it600MINITRV: add a **MiniTRV refresh interval** number on the gateway
+  device (configuration; 0 = no scheduled refresh, the default, or 1-1440
+  minutes). When set, the integration asks each online TRV for a status report
+  when it has gone longer than that without sending one, which keeps the cached
+  TRV temperature fresher at an unmeasured cost to TRV battery life. The value is
+  kept across restarts and can be changed at runtime, including from
+  automations, without reloading the integration.
+- it600MINITRV: fix TRVs staying unavailable, sometimes for hours, after a
+  gateway restart. The client now asks a TRV the gateway has no status for to
+  report straight away, retrying a few times, whatever the refresh interval
+  (including 0).
+- Diagnostics include the current MiniTRV refresh interval.
+- Requires a `salus-it600-client` release with the runtime
+  `IT600Gateway.mini_trv_request_report_after` setting.
 - **Altech air-to-air heat pump** (needs the matching client release): fan only
-  and dry modes; the master zone's mode change makes the other zones follow;
-  mode schedule switch on the master; humidity, battery level and battery
-  problem; optimum start / stop switches; temperature offset number; holiday as
-  the `Away` preset with `salus.set_holiday` / `salus.cancel_holiday`;
-  ALTHRCU800 control box sensors, zone damper sensors and min / max setters
-  (disabled by default).
+  and dry modes, with the fan and drying actions; off is SystemMode 0, as the
+  Altech app writes it; follower zones offer only off and the master zone's
+  mode, and turning a zone on resumes its last mode; the master zone's mode
+  change makes the other zones follow; mode schedule switch on the master;
+  humidity, battery level and battery problem; optimum start / stop switches;
+  temperature offset number; holiday as the `Away` preset with
+  `salus.set_holiday` / `salus.cancel_holiday`; ALTHRCU800 control box sensors,
+  zone damper sensors and min / max setters (disabled by default). Holiday,
+  optimum start / stop, temperature offset and damper writes are beta: they
+  follow the captures but are still being tested on hardware.
 
 ## 0.9.13b3 - 2026-12-10
 

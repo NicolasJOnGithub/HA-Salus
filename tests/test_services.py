@@ -14,7 +14,7 @@ from salus_it600.exceptions import IT600CommandError, IT600DeviceNotFoundError, 
 from custom_components.salus import services
 from custom_components.salus.const import DOMAIN
 
-DATA = {"device_id": "001e5e0902c5be47", "section": "sCtrBox", "property": "SetMasterMode", "value": 4}
+DATA = {"device_id": "001e5e0900000001", "section": "sCtrBox", "property": "SetMasterMode", "value": 4}
 
 
 def _entry(write, state=ConfigEntryState.LOADED):
@@ -42,7 +42,7 @@ async def test_writes_through_the_gateway_that_has_the_box():
     owner = _entry(AsyncMock())
     await services._async_write_control_box_property(_call(other, unloaded, owner))
     owner.runtime_data.gateway.write_control_box_property.assert_awaited_once_with(
-        "001e5e0902c5be47", "sCtrBox", "SetMasterMode", 4
+        "001e5e0900000001", "sCtrBox", "SetMasterMode", 4
     )
     unloaded.runtime_data.gateway.write_control_box_property.assert_not_called()
     owner.runtime_data.coordinator.async_request_refresh.assert_awaited_once()

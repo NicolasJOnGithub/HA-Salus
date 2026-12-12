@@ -4,7 +4,8 @@ from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import pytest
-from homeassistant.components.climate import ClimateEntityFeature, HVACMode
+from homeassistant.components.climate import ClimateEntityFeature, HVACAction, HVACMode
+from homeassistant.exceptions import ServiceValidationError
 from salus_it600.gateway import IT600Gateway
 from salus_it600.parsers.climate import parse_climate_device
 
@@ -137,3 +138,65 @@ async def test_fan_only_and_dry_are_written(hvac_mode, system_mode):
     entity, coordinator, _ = thermostat(hold=0)
     await entity.async_set_hvac_mode(hvac_mode)
     assert writes(coordinator) == [{"sTherS": {"SetSystemMode": system_mode}}]
+
+
+@pytest.mark.parametrize("system_mode,action", [(7, HVACAction.FAN), (8, HVACAction.DRYING)])
+def test_fan_only_and_dry_actions(system_mode, action):
+    entity, _, _ = thermostat(hold=0, mode=system_mode)
+    assert entity.hvac_action == action
+
+
+def _switch_off(coordinator, device):
+    """What the next poll reports once the zone is off (SystemMode 0)."""
+    off = replace(device, system_mode=0, hvac_mode="off", hvac_action="off", preset_mode="Off")
+    coordinator.data.climate_devices[device.unique_id] = off
+    coordinator.gateway._climate_devices[device.unique_id] = off
+    return off
+
+
+async def test_off_then_on_resumes_the_last_mode():
+    entity, coordinator, device = thermostat(hold=0, mode=3)
+    assert entity.hvac_mode == HVACMode.COOL
+    await entity.async_turn_off()
+    _switch_off(coordinator, device)
+    assert entity.hvac_mode == HVACMode.OFF
+    await entity.async_turn_on()
+    assert writes(coordinator) == [{"sTherS": {"SetSystemMode": 0}}, {"sTherS": {"SetSystemMode": 3}}]
+
+
+async def test_choosing_a_mode_on_an_off_zone_only_writes_the_mode():
+    entity, coordinator, device = thermostat(hold=0, mode=4)
+    _switch_off(coordinator, device)
+    await entity.async_set_hvac_mode(HVACMode.COOL)
+    assert writes(coordinator) == [{"sTherS": {"SetSystemMode": 3}}]
+
+
+async def test_turn_on_without_a_known_mode_asks_for_one():
+    entity, coordinator, _ = thermostat(hold=0, mode=0)
+    with pytest.raises(ServiceValidationError, match="Choose an HVAC mode"):
+        await entity.async_turn_on()
+    assert writes(coordinator) == []
+
+
+def _follower(coordinator, device, modes):
+    """A follower zone, as the client lists it: off and the master's mode."""
+    follower = replace(device, system_mode=0, hvac_mode="off", hvac_modes=modes)
+    coordinator.data.climate_devices[device.unique_id] = follower
+    coordinator.gateway._climate_devices[device.unique_id] = follower
+
+
+async def test_follower_offers_and_turns_on_in_the_master_mode():
+    entity, coordinator, device = thermostat(hold=0, mode=0)
+    _follower(coordinator, device, ("off", "cool"))
+    assert entity.hvac_modes == [HVACMode.OFF, HVACMode.COOL]
+    await entity.async_turn_on()
+    assert writes(coordinator) == [{"sTherS": {"SetSystemMode": 3}}]
+
+
+async def test_follower_cannot_turn_on_while_the_master_is_off():
+    entity, coordinator, device = thermostat(hold=0, mode=0)
+    _follower(coordinator, device, ("off",))
+    assert entity.hvac_modes == [HVACMode.OFF]
+    with pytest.raises(ServiceValidationError, match="master zone is off"):
+        await entity.async_turn_on()
+    assert writes(coordinator) == []
