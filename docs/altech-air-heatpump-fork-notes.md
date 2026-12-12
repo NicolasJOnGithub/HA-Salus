@@ -3,6 +3,18 @@
 What this fork adds on top of upstream, to control an Altech air-to-air heat pump (ALTHRCU800 control box +
 ALTHRSQ800WRF zone thermostats) through a Salus UG800 gateway. State as of 2026-12-10.
 
+## Since 0.9.26b1: review fixes from the upstream PRs
+
+- Follower zones offer only `Off` and the master's mode (only `Off` while the master is off), as in the Altech app.
+- Turning a zone on resumes the last mode Home Assistant saw it in; a follower resumes in the master's mode. Nothing
+  is guessed: after a restart, turn the master on by choosing a mode. Choosing a mode on an off zone writes only the
+  mode.
+- Fan only and dry show the `fan` and `drying` actions.
+- A holiday temperature needs a holiday mode.
+- Damper min / max writes are checked against the angles written since the last poll, so two quick writes cannot cross.
+- Upstream's MiniTRV refresh interval number (#80) is included.
+- Action names and descriptions are translated (en, ca), the raw control box write included.
+
 ## Since 0.9.25: aligned with upstream, contributed back
 
 Both forks now merge `Jordi-14`'s latest master (integration 0.9.13b3, client 0.9.0b2: MiniTRV recovery, HA 2026.12
@@ -29,7 +41,7 @@ The tables below describe the fork's history up to 0.9.24.
 
 The integration installs the client straight from the fork:
 `salus-it600-client @ git+https://github.com/NicolasJOnGithub/salus-it600-client@master` (`manifest.json`).
-The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.25. The client reports upstream's `0.9.0b2`.
+The integration is renamed "Salus iT600 (NJU)" and is at version 0.9.26b1. The client reports upstream's `0.9.0b2`.
 
 ## The hardware, as the gateway sees it
 
